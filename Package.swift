@@ -1,0 +1,83 @@
+// swift-tools-version: 6.4
+import PackageDescription
+
+let package = Package(
+    name: "performer",
+    platforms: [.macOS(.v27), .iOS(.v27), .tvOS(.v27), .watchOS(.v27), .visionOS(.v27)],
+    products: [
+        .library(name: "Performer", targets: ["Performer"]),
+        .library(name: "Performer Stage", targets: ["Performer Stage"]),
+    ],
+    traits: [
+        .trait(name: "Stage", description: "Performer Stage: a whole program of parts and effects heard on a Signal bus")
+    ],
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/acoustics-room", branch: "main"),
+        .package(url: "https://github.com/rule-codes/instrument", branch: "main"),
+        .package(url: "https://github.com/rule-codes/acoustics-string", branch: "main"),
+        .package(url: "https://github.com/rule-codes/signal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/dependency", branch: "main"),
+        .package(url: "https://github.com/rule-codes/easing", branch: "main"),
+        .package(url: "https://github.com/rule-codes/geometry", branch: "main", traits: ["Affine"]),
+        .package(url: "https://github.com/rule-codes/lock", branch: "main"),
+        .package(url: "https://github.com/rule-codes/numeric", branch: "main"),
+        .package(url: "https://github.com/rule-codes/random", branch: "main"),
+        .package(url: "https://github.com/rule-codes/rate", branch: "main"),
+        .package(url: "https://github.com/rule-codes/threefry", branch: "main"),
+    ],
+    targets: [
+        .target(
+            name: "Performer",
+            dependencies: [
+                .product(name: "Instrument", package: "instrument"),
+                .product(name: "Acoustics String", package: "acoustics-string"),
+                .product(name: "Dependency", package: "dependency"),
+                .product(name: "Easing", package: "easing"),
+                .product(name: "Numeric", package: "numeric"),
+                .product(name: "Random", package: "random"),
+            ]
+        ),
+        .target(
+            name: "Performer Stage",
+            dependencies: [
+                .target(name: "Performer"),
+                .product(name: "Acoustics Room", package: "acoustics-room", condition: .when(traits: ["Stage"])),
+                .product(name: "Lock", package: "lock", condition: .when(traits: ["Stage"])),
+                .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
+                .product(name: "Signal", package: "signal", condition: .when(traits: ["Stage"])),
+                .product(name: "Threefry", package: "threefry", condition: .when(traits: ["Stage"])),
+            ]
+        ),
+        .testTarget(
+            name: "Performer Stage Tests",
+            dependencies: [
+                .target(name: "Performer Stage"),
+                .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
+                .product(name: "Signal", package: "signal", condition: .when(traits: ["Stage"])),
+            ]
+        ),
+        .testTarget(
+            name: "Performer Tests",
+            dependencies: [
+                .target(name: "Performer"),
+                .product(name: "Dependency", package: "dependency"),
+                .product(name: "Random", package: "random"),
+            ]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)
+
+for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+        ]
+}
