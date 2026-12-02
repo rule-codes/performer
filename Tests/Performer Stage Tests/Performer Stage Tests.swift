@@ -16,13 +16,22 @@
             Performer.Note(at: Time.Duration.seconds(start), pitch: pitch, strength: 0.5, held: Time.Duration.seconds(held))
         }
 
-        @Test func `a part is cut where nothing sounds for six seconds, its notes timed from the passage's start`() {
-            let notes = [0.2, 3, 12].map { Self.note(Pitch(.d, octave: 3), at: $0) }
+        @Test func `a part is cut where no note is held for a second, its notes timed from the passage's start`() {
+            let notes = [0.2, 1, 12].map { Self.note(Pitch(.d, octave: 3), at: $0) }
             let passages = Performer.Passage.cut(notes, seconds: 15)
             #expect(passages.map(\.start) == [0, 11.5])
             #expect(passages.map(\.notes.count) == [2, 1])
+            #expect(passages.first?.settle == 1.1)
+            #expect(passages.first?.length == 7.1)
             #expect(passages.last?.notes.first?.start.underlying == 0.5)
             #expect(passages.last?.length == 3.5)
+        }
+
+        @Test func `what each ear heard is read back from its bytes as it was, and other bytes are refused`() {
+            let ears = [[0.5, -1.25, .pi], [3, 0, -0.0]]
+            let bytes = Performer.Program<Double>.bytes(ears)
+            #expect(Performer.Program<Double>.ears(bytes) == ears)
+            #expect(Performer.Program<Double>.ears(Swift.Array(bytes.dropLast())) == nil)
         }
 
         @Test func `each kettledrum is cut on its own`() {

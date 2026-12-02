@@ -20,10 +20,15 @@ extension Performer.Playing {
     /// every `keep` steps the first is kept, so stepping at 96 kHz and keeping 2 gives 48 kHz, as the reference
     /// renders do. The result has one channel per ear, each `⌈steps / keep⌉` long, in the body's own unit (pascals
     /// at the distance its directions were heard from).
+    ///
+    /// With `settling`, the performance ends early once that time has passed and the strings and the body together
+    /// hold less than a ten-thousand-millionth of the most energy they held, looked at every fortieth of a second:
+    /// what is left is 100 dB under the loudest and is not played on. The channels are then that much shorter.
     public func heard(
         on sounding: Acoustics.String.Bridge,
         lasting duration: Time.Duration.Value<Double>,
-        keeping keep: Cardinal = 1
+        keeping keep: Cardinal = 1,
+        settling: Time.Duration.Value<Double>? = nil
     ) -> [[Double]] {
         var sounding = sounding
         let interval = sounding.body.interval.underlying
@@ -31,6 +36,8 @@ extension Performer.Playing {
         let steps = Swift.max(Int((duration.underlying / interval).rounded()), 0)
         let kept = (steps + keep - 1) / keep
         var ears = [[Double]](repeating: [Double](repeating: 0, count: kept), count: sounding.heard.count)
+        let look = Swift.max(Int((0.025 / interval).rounded()), 1)
+        var most = 0.0
         var step = 0
         while step < steps {
             play(&sounding, at: Time.Duration.seconds(Double(step) * interval))
@@ -40,6 +47,14 @@ extension Performer.Playing {
                 for ear in ears.indices { ears[ear][step / keep] = heard[ear] }
             }
             step += 1
+            if let settling, step % look == 0 {
+                let energy = sounding.energy.underlying
+                most = Swift.max(most, energy)
+                if Double(step) * interval > settling.underlying, energy < 1e-10 * most {
+                    let kept = (step + keep - 1) / keep
+                    return ears.map { Swift.Array($0.prefix(kept)) }
+                }
+            }
         }
         return ears
     }

@@ -48,30 +48,32 @@
         }
 
         /// What the player's two ears hear of `passage`, in pascals at a metre, one value each `interval` seconds, the
-        /// strings stepped at half of it. Each passage draws from the same seed.
+        /// strings stepped at half of it, ended early once its last note is let go and it is as good as silent. Each
+        /// passage draws from the same seed.
         func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) -> [[Double]] {
             var seed = Threefry.Generator(key: Threefry.Key(seed: 7))
             let lasting = Time.Duration.seconds(passage.length)
             let step = Time.Duration.seconds(interval / 2)
+            let settling = Time.Duration.seconds(passage.settle)
             switch self {
             case .lutenist:
                 guard let (lute, body) = lute else { return [] }
-                return Performer.Lutenist(passage.notes, on: lute).heard(on: lute.sounding(on: body, every: step), lasting: lasting, keeping: 2)
+                return Performer.Lutenist(passage.notes, on: lute).heard(on: lute.sounding(on: body, every: step), lasting: lasting, keeping: 2, settling: settling)
 
             case .bassist:
                 let bass = Instrument.Contrabass()
-                return Performer.Bassist(passage.notes, on: bass).heard(on: bass.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2)
+                return Performer.Bassist(passage.notes, on: bass).heard(on: bass.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2, settling: settling)
 
             case .timpanist:
                 return Performer.Timpanist(passage.notes).heard(lasting: lasting, every: Time.Duration.seconds(interval), using: &seed)
 
             case .cellist:
                 let cello = Instrument.Cello()
-                return Performer.Cellist(passage.notes, on: cello).heard(on: cello.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2)
+                return Performer.Cellist(passage.notes, on: cello).heard(on: cello.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2, settling: settling)
 
             case .violinist:
                 let violin = Instrument.Violin()
-                return Performer.Violinist(passage.notes, on: violin).heard(on: violin.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2)
+                return Performer.Violinist(passage.notes, on: violin).heard(on: violin.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2, settling: settling)
             }
         }
     }
