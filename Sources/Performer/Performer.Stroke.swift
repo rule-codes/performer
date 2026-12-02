@@ -14,7 +14,7 @@ extension Performer {
         /// When the note ends and the bow has left the string.
         public var end: Time.Duration.Value<Double>
         /// Where along the string the hair touches it, from the nut.
-        public var place: Length<Space.Physical, Double>
+        public var place: Space::Space.Length<Space.Physical, Double>
         /// How fast the bow is drawn, signed: down-bow and up-bow go opposite ways.
         public var speed: Velocity.Value<Double>
         /// How hard the bow presses while it is drawn.
@@ -32,7 +32,7 @@ extension Performer {
         public init(
             start: Time.Duration.Value<Double>,
             end: Time.Duration.Value<Double>,
-            place: Length<Space.Physical, Double>,
+            place: Space::Space.Length<Space.Physical, Double>,
             speed: Velocity.Value<Double>,
             force: Force.Value<Double>,
             rosin: Acoustics.String.Rosin = .init(),

@@ -38,7 +38,7 @@ extension Performer.Timpanist {
     ///
     /// The 32, 29, 26 and 23 inch drums of an orchestra's set, D2–A2, F2–C3, B♭2–F3 and D3–A3 (Adler,
     /// *The Study of Orchestration*, 3rd ed., 2002, ch. 13, the timpani's usual ranges).
-    public static let set: [(diameter: Length<Space.Physical, Double>, range: ClosedRange<Pitch>)] = [
+    public static let set: [(diameter: Space::Space.Length<Space.Physical, Double>, range: ClosedRange<Pitch>)] = [
         (Space.Physical.metres(32 * 0.0254), Pitch(.d, octave: 2)...Pitch(.a, octave: 2)),
         (Space.Physical.metres(29 * 0.0254), Pitch(.f, octave: 2)...Pitch(.c, octave: 3)),
         (Space.Physical.metres(26 * 0.0254), Pitch(.aSharp, octave: 2)...Pitch(.f, octave: 3)),
@@ -47,7 +47,7 @@ extension Performer.Timpanist {
 
     /// The head's radius for `pitch`: the drum of the set whose range's middle is nearest the pitch, so a pitch in
     /// two ranges goes where its head is neither slack nor strained; a tie goes to the larger drum.
-    public static func radius(for pitch: Pitch) -> Length<Space.Physical, Double> {
+    public static func radius(for pitch: Pitch) -> Space::Space.Length<Space.Physical, Double> {
         func distance(_ range: ClosedRange<Pitch>) -> Int {
             Swift.abs(2 * pitch.semitones - range.lowerBound.semitones - range.upperBound.semitones)
         }

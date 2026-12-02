@@ -24,11 +24,11 @@ extension Performer {
         /// The same finger relaxed, lying flat.
         public var flat: Acoustics.String.Finger
         /// How high the tip's centre is when it holds the string down.
-        public var pressed: Length<Space.Physical, Double>
+        public var pressed: Space::Space.Length<Space.Physical, Double>
         /// How high the flat finger's centre is when it lies on the string.
-        public var touch: Length<Space.Physical, Double>
+        public var touch: Space::Space.Length<Space.Physical, Double>
         /// How high the tip's centre is when the string under it has just come to lie on the board.
-        public var laid: Length<Space.Physical, Double>
+        public var laid: Space::Space.Length<Space.Physical, Double>
 
         public init(
             _ kind: Kind,
@@ -39,9 +39,9 @@ extension Performer {
             lift: Time.Duration.Value<Double> = .zero,
             tip: Acoustics.String.Finger,
             flat: Acoustics.String.Finger,
-            pressed: Length<Space.Physical, Double>,
-            touch: Length<Space.Physical, Double>,
-            laid: Length<Space.Physical, Double>
+            pressed: Space::Space.Length<Space.Physical, Double>,
+            touch: Space::Space.Length<Space.Physical, Double>,
+            laid: Space::Space.Length<Space.Physical, Double>
         ) {
             self.kind = kind
             self.arrive = arrive
@@ -126,7 +126,7 @@ extension Performer.Stop {
     /// string comes to rest on it before it presses in. A finger that lifts at once goes straight away; one that lies
     /// takes its weight off the string first, so the string it held down comes back to rest at no speed and does
     /// not ring again.
-    public func height(at time: Time.Duration.Value<Double>) -> Length<Space.Physical, Double> {
+    public func height(at time: Time.Duration.Value<Double>) -> Space::Space.Length<Space.Physical, Double> {
         let time = time.underlying
         let arrive = arrive.underlying
         let release = release.underlying

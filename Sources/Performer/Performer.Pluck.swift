@@ -8,17 +8,17 @@ extension Performer {
         public var time: Time.Duration.Value<Double>
         /// How far the tip's path runs on across the string, from 0.5 mm in from `beside`. It carries the string from
         /// where it first rests against it to the path's end.
-        public var depth: Length<Space.Physical, Double>
+        public var depth: Space::Space.Length<Space.Physical, Double>
         /// How high the string lies where it is plucked: zero for an open string, lower for a stopped one.
-        public var rest: Length<Space.Physical, Double>
+        public var rest: Space::Space.Length<Space.Physical, Double>
         /// The fingertip's radius.
-        public var radius: Length<Space.Physical, Double>
+        public var radius: Space::Space.Length<Space.Physical, Double>
 
         public init(
             at time: Time.Duration.Value<Double>,
-            depth: Length<Space.Physical, Double>,
-            rest: Length<Space.Physical, Double> = .zero,
-            radius: Length<Space.Physical, Double>
+            depth: Space::Space.Length<Space.Physical, Double>,
+            rest: Space::Space.Length<Space.Physical, Double> = .zero,
+            radius: Space::Space.Length<Space.Physical, Double>
         ) {
             precondition(radius > Self.ride, "the tip must reach down to the string")
             self.time = time
@@ -69,7 +69,7 @@ extension Performer.Pluck {
     }
 
     /// Where the tip's centre is at `time`.
-    public func centre(at time: Time.Duration.Value<Double>) -> Acoustics.String.Offset<Measure<1, Space.Physical>> {
+    public func centre(at time: Time.Duration.Value<Double>) -> Acoustics.String.Offset<Space::Space.Measure<1, Space.Physical>> {
         let time = time.underlying
         let path = path
         let times = times
