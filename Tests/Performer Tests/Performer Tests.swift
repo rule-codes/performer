@@ -29,7 +29,9 @@ extension `Performer Tests`.Pluck {
         #expect(start.across == -Performer.Pluck.beside)
         #expect(start.up == -0.001 + Performer.Pluck.ride)
         let note = pluck.centre(at: 2)
-        #expect(abs((note.across - (-Performer.Pluck.beside + 0.0045)).underlying) < 1e-12)
+        let ride = Performer.Pluck.ride.underlying
+        let touch = -(0.007 * 0.007 - ride * ride).squareRoot()
+        #expect(abs(note.across.underlying - (touch + 0.004)) < 1e-12)
         #expect(note.up == start.up)
         #expect(pluck.centre(at: 2.01).up > note.up + 0.009)
         #expect(pluck.near(at: 1.95) && !pluck.near(at: 1.93) && !pluck.near(at: 2.07))
@@ -45,6 +47,24 @@ extension `Performer Tests`.Pluck {
         #expect(abs(reach - 0.007) < 1e-12)
         #expect(pluck.speed(at: touch).across == .zero)
         #expect(pluck.speed(at: touch + 0.004).across > .zero)
+    }
+
+    @Test func `Every strength over none draws the string, a harder note further, the second string of a course too`() {
+        let lute = Instrument.Lute()
+        func drawn(_ strength: Double) -> [Double] {
+            let player = Performer.Lutenist([.init(at: 1, pitch: Pitch(semitones: 31), strength: strength, held: 0.3)], on: lute)
+            return player.hands.plucks.compactMap(\.first).map { pluck in
+                let touch = pluck.time - Performer.Pluck.lead + Performer.Pluck.approach
+                let end = pluck.time - Performer.Pluck.hold
+                return (pluck.centre(at: end).across - pluck.centre(at: touch).across).underlying
+            }
+        }
+        let draws = [0.05, 0.1, 0.2, 0.27, 0.34, 0.5, 1].map(drawn)
+        for (soft, hard) in zip(draws, draws.dropFirst()) {
+            #expect(soft.count == 2 && hard.count == 2)
+            #expect(zip(soft, hard).allSatisfy { $0 > 0 && $0 < $1 })
+        }
+        #expect(abs(draws[0][0] - 0.05 * Performer.Lutenist.depth.underlying) < 1e-12)
     }
 
     @Test func `The tip's speed is the slope of its path`() {

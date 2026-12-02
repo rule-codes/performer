@@ -6,8 +6,8 @@ extension Performer {
     public struct Pluck: Hashable, Sendable {
         /// When the tip lifts and the string is let go, from the start of the performance.
         public var time: Time.Duration.Value<Double>
-        /// How far the tip's path runs on across the string, from 0.5 mm in from `beside`. It carries the string from
-        /// where it first rests against it to the path's end.
+        /// How far the tip carries the string across, from where it first rests against it to the path's end: any
+        /// depth over none draws the string, in proportion.
         public var depth: Space::Space.Length<Space.Physical, Double>
         /// How high the string lies where it is plucked: zero for an open string, lower for a stopped one.
         public var rest: Space::Space.Length<Space.Physical, Double>
@@ -52,13 +52,12 @@ extension Performer.Pluck {
     }
 
     /// Across the string, where the tip's centre is when it rests against the resting string, where it ends the
-    /// draw, and where it starts, `beside` the string.
+    /// draw, `depth` on from there, and where it starts, `beside` the string.
     var path: (start: Double, touch: Double, end: Double) {
         let radius = radius.underlying
         let ride = Self.ride.underlying
-        let end = -Self.beside.underlying + 0.0005 + depth.underlying
-        let touch = Swift.min(-(radius * radius - ride * ride).squareRoot(), end)
-        return (Swift.min(-Self.beside.underlying, touch), touch, end)
+        let touch = -(radius * radius - ride * ride).squareRoot()
+        return (Swift.min(-Self.beside.underlying, touch), touch, touch + Swift.max(depth.underlying, 0))
     }
 
     /// When the tip comes, rests against the string, and has drawn it the whole way, in seconds.

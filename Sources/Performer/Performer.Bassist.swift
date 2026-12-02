@@ -87,8 +87,9 @@ extension Performer {
 extension Performer.Bassist {
     /// How far from the bridge the string is plucked (chosen).
     public static let hand = Space.Physical.metres(0.20)
-    /// How far the fingertip carries the string for the hardest note (fitted to a reference line's levels).
-    public static let depth = Space.Physical.metres(0.0061)
+    /// How far the fingertip carries the string for the hardest note, from where it meets the string (fitted to a
+    /// reference line's levels).
+    public static let depth = Space.Physical.metres(0.0054)
     /// Where a finger lies to end an open note or mute a thump, from the nut (chosen).
     public static let lying = Space.Physical.metres(0.28)
     /// How high a lying finger's centre is: it presses the resting string down 1.5 mm (chosen).

@@ -92,8 +92,8 @@ extension Performer {
 extension Performer.Lutenist {
     /// How far from the bridge the strings are plucked: near the rose (chosen).
     public static let hand = Space.Physical.metres(0.10)
-    /// How far the fingertip carries a string for the hardest note (chosen; to fit).
-    public static let depth = Space.Physical.metres(0.0025)
+    /// How far the fingertip carries a string for the hardest note, from where it meets the string (chosen; to fit).
+    public static let depth = Space.Physical.metres(0.0018)
     /// How long after the first string of a course the second slips from the fingertip (chosen).
     public static let apart = Time.Duration.seconds(0.0015)
     /// Where a finger lies to end an open note or mute one, from the nut (chosen).
