@@ -14,7 +14,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rule-codes/acoustics-room", branch: "main"),
         .package(url: "https://github.com/rule-codes/instrument", branch: "main"),
-        .package(url: "https://github.com/rule-codes/acoustics-string", branch: "main"),
+        .package(url: "https://github.com/rule-codes/acoustics", branch: "main", traits: ["Contact"]),
         .package(url: "https://github.com/rule-codes/signal", branch: "main"),
         .package(url: "https://github.com/rule-codes/dependency", branch: "main"),
         .package(url: "https://github.com/rule-codes/easing", branch: "main"),
@@ -30,7 +30,7 @@ let package = Package(
             name: "Performer",
             dependencies: [
                 .product(name: "Instrument", package: "instrument"),
-                .product(name: "Acoustics String", package: "acoustics-string"),
+                .product(name: "Acoustics String", package: "acoustics"),
                 .product(name: "Dependency", package: "dependency"),
                 .product(name: "Easing", package: "easing"),
                 .product(name: "Numeric", package: "numeric"),
