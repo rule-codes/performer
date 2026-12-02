@@ -2,10 +2,9 @@
 
 Use this package when you have notes and an instrument from swift-instrument and want them played: the notes turned into what hands do, moment by moment, on the instrument's strings. `Performer.Bassist(notes)` plays a double bass plucked and `Performer.Lutenist(notes)` a lute: before each step of the `Acoustics.String.Bridge` an instrument's `sounding` gives, call `play(_:at:)` with the time, then `advance()` it. A player holds no sound and steps nothing; it only sets fingers. A piece can also be written as a `Performer.Score`, phrases of notes with a `body`, and given to a player with `Performer.Rules`, which perform it as a player would; slow timing drift is shared by every player through swift-dependency.
 
-`Performer Stage` (trait `Stage`) plays a whole `Performer.Program`: parts, each a player's notes with a place across the stage and a gain, and effects as `Performer.Cue`s, whose sounds the caller gives. `heard(lasting:rate:gain:sound:)` returns the music in a chamber and the effects, indoors in a parlour and outdoors as they are.
-
 ## Laws
 
+- `Performer Stage` (trait `Stage`) plays a whole `Performer.Program`: parts, each a player's notes with a place across the stage and a gain, and effects as `Performer.Cue`s, whose sounds the caller gives. `heard(lasting:rate:gain:sound:)` returns the music in a chamber and the effects, indoors in a parlour and outdoors as they are.
 - A `Program` is heard at 48 000 ticks a second and at no other rate. Each part is cut where nothing has sounded for 6 s and the passages, each from silence and with a seed of its own (7), are computed side by side, then laid with a 0.5 s fall; every kettledrum is a passage of its own. An effect's seed is its place among the cues. The plucked bass's and the bowed players' two ears are random draws and are summed.
 
 - A `Note` is a start (a duration from the start of the performance), a swift-pitch `Pitch` (or none, for a thump on a muted string), a strength from 0 to 1, and how long it rings before the player ends it. `humanised(timing:strength:using:)` moves its start and its strength each by a uniform draw within a spread either way, the start first, the strength kept from 0.05 to 1.
