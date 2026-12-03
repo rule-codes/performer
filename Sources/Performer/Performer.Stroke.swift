@@ -33,6 +33,8 @@ extension Performer {
         public var ending: Ending
         /// The unrest of the arm that draws it; nil for a bow drawn dead even.
         public var wander: Performer.Wander?
+        /// When the swell starts and ends, for a note drawn in several bows; nil for the stroke's own start and end.
+        public var swelling: ClosedRange<Time.Duration.Value<Double>>?
 
         public init(
             start: Time.Duration.Value<Double>,
@@ -46,7 +48,8 @@ extension Performer {
             into: Bool = false,
             rise: Time.Duration.Value<Double> = Performer.Stroke.attack,
             ending: Ending = .stopped,
-            wander: Performer.Wander? = nil
+            wander: Performer.Wander? = nil,
+            swelling: ClosedRange<Time.Duration.Value<Double>>? = nil
         ) {
             self.start = start
             self.end = end
@@ -60,6 +63,7 @@ extension Performer {
             self.rise = rise
             self.ending = ending
             self.wander = wander
+            self.swelling = swelling
         }
     }
 }
@@ -99,7 +103,8 @@ extension Performer.Stroke {
     func drawing(at time: Double) -> (speed: Velocity.Value<Double>, force: Force.Value<Double>) {
         var drawn = (speed: speed, force: force)
         if let swell {
-            let along = Swift.min(Swift.max((time - start.underlying) / (end - start).underlying, 0), 1)
+            let over = swelling ?? start...end
+            let along = Swift.min(Swift.max((time - over.lowerBound.underlying) / (over.upperBound - over.lowerBound).underlying, 0), 1)
             let rise = Double.math.sin(Double.pi * along)
             drawn = (speed + (swell.speed - speed) * rise, force + (swell.force - force) * rise)
         }

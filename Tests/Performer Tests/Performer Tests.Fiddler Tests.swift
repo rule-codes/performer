@@ -105,6 +105,31 @@ extension `Performer Tests`.Fiddler {
         #expect(abs(level(1) - level(0) - 20 * log10(3)) < 1e-9)
     }
 
+    @Test func `A note or a slur longer than the bow turns the bow on the string`() {
+        let bow = Performer.Cellist.bow.underlying
+        let long = Performer.Cellist([Self.note(0, 31, held: 4.5).vibrato(0)], on: .init()).strokes.flatMap { $0 }
+        #expect(long.count > 1)
+        for (before, after) in zip(long, long.dropFirst()) {
+            #expect(before.into && after.from != nil && before.end == after.start)
+            #expect(before.speed.underlying * after.speed.underlying < 0)
+        }
+        #expect(long.allSatisfy { abs($0.speed.underlying) * ($0.end - $0.start).underlying <= bow + 1e-9 })
+        #expect(long.last?.into == false)
+        // Six slurred notes of 0.6 s each: more than one bow's worth, so the bow turns once or more on the way.
+        let notes = (0..<6).map { index in
+            let note = Self.note(0.6 * Double(index), 33 + index, held: 0.6).vibrato(0)
+            return index > 0 ? note.slurred() : note
+        }
+        let slurred = Performer.Cellist(notes, on: .init()).strokes.flatMap { $0 }.sorted { $0.start < $1.start }
+        #expect(Set(slurred.map { $0.speed.underlying > 0 }).count == 2)
+        var drawn = 0.0
+        for (index, stroke) in slurred.enumerated() {
+            let turned = index > 0 && stroke.speed.underlying * slurred[index - 1].speed.underlying < 0
+            drawn = (turned ? 0 : drawn) + abs(stroke.speed.underlying) * (stroke.end - stroke.start).underlying
+            #expect(drawn <= bow + 1e-9)
+        }
+    }
+
     @Test func `A held note that shakes goes to a stopped string; a short one may take the open string`() {
         // A4 is the violin's open A string.
         let held = Performer.Violinist([Self.note(0, 57, held: 1)], on: .init())

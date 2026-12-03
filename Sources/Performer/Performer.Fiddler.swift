@@ -63,6 +63,8 @@ extension Performer {
             }
             var direction = 1.0
             var onset = -Double.infinity
+            var travelled = 0.0
+            var behind = 0.0
             var previous = [Note?](repeating: nil, count: open.count)
             for (index, one) in assigned.enumerated() {
                 let note = one.note
@@ -78,11 +80,22 @@ extension Performer {
                 // one string onto the next, already moving.
                 let crossed = !joined && note.slurred && (before.map { $0.string != string && joins($0.note, note) } ?? false)
                 let crossing = !joining && (after.map { $0.note.slurred && $0.string != string && joins(note, $0.note) } ?? false)
-                if joined, note.slurred, let last = strokes[string].last {
+                let strength = Swift.min(Swift.max(note.strength, 0), 1)
+                let speed = Self.drawn(strength)
+                // WHY: a bow has a length. A slur that would run past its end turns the bow instead, as a player
+                // divides a long slur over two bows.
+                let reach = speed * note.held.underlying
+                let room = (joined || crossed) && note.slurred && travelled + reach <= Self.bow.underlying
+                if joined, room, let last = strokes[string].last {
                     direction = last.speed.underlying < 0 ? -1 : 1
-                } else if !crossed, start - onset > Self.together.underlying {
+                    behind = travelled
+                } else if crossed, room {
+                    behind = travelled
+                } else if !(crossed && room), start - onset > Self.together.underlying {
                     direction = -direction
                     onset = start
+                    travelled = 0
+                    behind = 0
                 }
                 let raised = note.pitch.map { Double($0.semitones(from: open[string])) } ?? 0
                 let stopped = raised > 0.5
@@ -96,8 +109,6 @@ extension Performer {
                             start + note.held.underlying,
                             next.map { $0 - Stroke.landing.underlying - Stroke.stopping.resting.underlying - Stroke.lift.underlying } ?? .infinity
                         )
-                let strength = Swift.min(Swift.max(note.strength, 0), 1)
-                let speed = Self.drawn(strength)
                 let beta = Self.beta.far * Double.math.pow(Self.beta.near / Self.beta.far, strength)
                 let rosin = instrument.rosin
                 let impedance = instrument.impedance(of: Cardinal(UInt(string)))
@@ -124,24 +135,36 @@ extension Performer {
                         : nil
                 let period = 1 / (note.pitch?.frequency(in: tuning).underlying ?? 440)
                 let rise = Swift.min(Swift.max(Self.speaking.periods * period, Self.speaking.least), Self.speaking.most)
-                strokes[string].append(
-                    Stroke(
-                        start: Time.Duration.seconds(start),
-                        end: Time.Duration.seconds(ending),
+                // WHY: a note longer than the bow is drawn in several bows of equal length, each turning on the string.
+                let bows = Swift.max(Int(((behind + speed * (ending - start)) / Self.bow.underlying).rounded(.up)), 1)
+                let wander = (joined ? strokes[string].last?.wander : nil) ?? Performer.Wander(at: note.start, string: string)
+                let each = (ending - start) / Double(bows)
+                var taken = from
+                let turns = Array(sequence(first: start) { $0 + each }.prefix(bows))
+                for (begins, ends) in zip(turns, turns.dropFirst() + [ending]) {
+                    let last = ends == ending
+                    let stroke = Stroke(
+                        start: Time.Duration.seconds(begins),
+                        end: Time.Duration.seconds(ends),
                         place: at,
                         speed: Velocity.amount(direction * speed),
                         force: Force.newtons(pressure * most),
                         rosin: rosin,
-                        swell: swell,
-                        from: from,
-                        into: joining,
+                        swell: swell.map { .init(speed: Velocity.amount(direction * $0.speed.underlying.magnitude), force: $0.force) },
+                        from: taken,
+                        into: last ? joining : true,
                         rise: Time.Duration.seconds(rise),
                         ending: crossing ? .lifted : .stopped,
-                        // WHY: notes the bow joins are drawn by one arm in one motion, so they share its unrest and
-                        // the hair is in one place on both sides of a join.
-                        wander: (joined ? strokes[string].last?.wander : nil) ?? Performer.Wander(at: note.start, string: string)
+                        wander: wander,
+                        swelling: bows > 1 ? Time.Duration.seconds(start)...Time.Duration.seconds(ending) : nil
                     )
-                )
+                    strokes[string].append(stroke)
+                    guard !last else { break }
+                    taken = stroke.bow(at: stroke.end - Time.Duration.seconds(1e-9))
+                    direction = -direction
+                }
+                // WHY: notes that start together are drawn by the same stretch of the bow, so they add nothing.
+                travelled = bows > 1 ? speed * each : Swift.max(travelled, behind + speed * (ending - start))
                 let earlier = previous[string]
                 previous[string] = note
                 // WHY: a note ends when the player ends it. As the bow comes to rest the stopping finger relaxes and
@@ -238,6 +261,9 @@ extension Performer.Fiddler {
     /// Where the bow touches, as a share of the sounding length from the bridge, for the softest and the loudest note
     /// (chosen).
     public static var beta: (far: Double, near: Double) { (0.1, 1.0 / 12) }
+    /// How much of the bow's hair a player draws before turning it (chosen: a violin bow's hair is 0.65 m long, a
+    /// cello bow's 0.60 m).
+    public static var bow: Space::Space.Length<Space.Physical, Double> { Space.Physical.metres(0.55) }
     /// How far into a note another note may start on the same string before it goes to another string.
     public static var overlap: Time.Duration.Value<Double> { Time.Duration.seconds(0.03) }
     /// Notes starting within this of each other are one onset, bowed the same way.
