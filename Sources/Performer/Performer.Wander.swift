@@ -18,9 +18,18 @@ extension Performer {
 }
 
 extension Performer.Wander {
-    /// The unrest of something that happens at `time` on `string`: no two notes share one.
-    init(at time: Time.Duration.Value<Double>, string: Int) {
-        self.init(seed: Self.mixed(time.underlying.bitPattern ^ (UInt64(truncatingIfNeeded: string) &* 0x9E37_79B9_7F4A_7C15)))
+    /// The unrest of something that happens at `time` on `string`; `more` tells apart what happens at the same time
+    /// on the same string. WHY: a part is played in passages that each count time from their own start, so many
+    /// notes start at the same time; what a note is tells them apart.
+    init(at time: Time.Duration.Value<Double>, string: Int, more: [UInt64] = []) {
+        let first = Self.mixed(time.underlying.bitPattern ^ (UInt64(truncatingIfNeeded: string) &* 0x9E37_79B9_7F4A_7C15))
+        self.init(seed: more.reduce(first) { Self.mixed($0 ^ $1) })
+    }
+
+    /// The unrest of the arm that plays `note` on `string`: no two notes share one, unless they are the same note at
+    /// the same time on the same string.
+    init(for note: Performer.Note, string: Int) {
+        self.init(at: note.start, string: string, more: [note.held.underlying.bitPattern, note.strength.bitPattern])
     }
 
     /// SplitMix64's finaliser (Steele, Lea and Flood 2014, "Fast splittable pseudorandom number generators"): bits

@@ -130,6 +130,28 @@ extension `Performer Tests`.Fiddler {
         }
     }
 
+    @Test func `Between joined notes on two strings the bow rolls over, already moving; a chord's notes hold`() {
+        // G4 on the D string, then B4 on the A string, with no rest between.
+        let player = Performer.Violinist([Self.note(0.1, 55, held: 0.3), Self.note(0.4, 59, held: 0.3)], on: .init())
+        let first = player.strokes[1][0]
+        let second = player.strokes[2][0]
+        #expect(first.ending == .lifted && first.end > second.start)
+        #expect(second.from?.force == .zero && second.from?.speed == second.speed)
+        #expect(first.speed.underlying * second.speed.underlying < 0)
+        let finger = player.stops[2][0]
+        #expect(finger.down == Performer.Violinist.landing || finger.down == Performer.Stop.pace.down)
+        // G3 held under a later D4: the lower note is not cut short.
+        let chord = Performer.Violinist([Self.note(0.1, 43, held: 1), Self.note(0.4, 50, held: 0.5).vibrato(0)], on: .init())
+        #expect(chord.strokes[0][0].end.underlying > 1)
+        #expect(chord.strokes[0][0].ending == .stopped)
+    }
+
+    @Test func `Two notes at the same time in two passages do not share their unrest`() {
+        let one = Performer.Violinist([Self.note(0.5, 59, held: 0.3)], on: .init()).strokes[2][0]
+        let other = Performer.Violinist([Self.note(0.5, 59, held: 0.6)], on: .init()).strokes[2][0]
+        #expect(one.wander != nil && one.wander != other.wander)
+    }
+
     @Test func `A held note that shakes goes to a stopped string; a short one may take the open string`() {
         // A4 is the violin's open A string.
         let held = Performer.Violinist([Self.note(0, 57, held: 1)], on: .init())

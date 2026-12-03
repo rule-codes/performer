@@ -61,6 +61,11 @@ extension Performer {
                 let gap = next.start.underlying - (one.start + one.held).underlying
                 return one.start < next.start && gap <= (next.slurred ? Self.slur : Self.legato).underlying
             }
+            /// Whether the bow rolls from `one` to `next` on another string: they join, and `one` is not held on
+            /// under `next`, as a chord's notes are.
+            func rolls(_ one: Note, _ next: Note) -> Bool {
+                joins(one, next) && (one.start + one.held).underlying <= next.start.underlying + Self.overlap.underlying
+            }
             var direction = 1.0
             var onset = -Double.infinity
             var travelled = 0.0
@@ -76,10 +81,10 @@ extension Performer {
                 let next = following?.start.underlying
                 let joined = previous[string].map { joins($0, note) } ?? false
                 let joining = following.map { joins(note, $0) } ?? false
-                // WHY: a slur that crosses to another string keeps the bow going the same way; the bow rolls from
-                // one string onto the next, already moving.
-                let crossed = !joined && note.slurred && (before.map { $0.string != string && joins($0.note, note) } ?? false)
-                let crossing = !joining && (after.map { $0.note.slurred && $0.string != string && joins(note, $0.note) } ?? false)
+                // WHY: between two joined notes on different strings the bow rolls from one string onto the next,
+                // already moving: the same way for a slur, turned for a change of bow.
+                let crossed = !joined && (before.map { $0.string != string && rolls($0.note, note) } ?? false)
+                let crossing = !joining && (after.map { $0.string != string && rolls(note, $0.note) } ?? false)
                 let strength = Swift.min(Swift.max(note.strength, 0), 1)
                 let speed = Self.drawn(strength)
                 // WHY: a bow has a length. A slur that would run past its end turns the bow instead, as a player
@@ -137,7 +142,7 @@ extension Performer {
                 let rise = Swift.min(Swift.max(Self.speaking.periods * period, Self.speaking.least), Self.speaking.most)
                 // WHY: a note longer than the bow is drawn in several bows of equal length, each turning on the string.
                 let bows = Swift.max(Int(((behind + speed * (ending - start)) / Self.bow.underlying).rounded(.up)), 1)
-                let wander = (joined ? strokes[string].last?.wander : nil) ?? Performer.Wander(at: note.start, string: string)
+                let wander = (joined ? strokes[string].last?.wander : nil) ?? Performer.Wander(for: note, string: string)
                 let each = (ending - start) / Double(bows)
                 var taken = from
                 let turns = Array(sequence(first: start) { $0 + each }.prefix(bows))
@@ -207,7 +212,7 @@ extension Performer {
                 // starts: any sooner and the new pitch sounds before its time. One below it changes nothing until
                 // the upper one lifts, so it is set early.
                 let above = joined && place > (held[string].last?.place ?? -1) && (earlier.map { $0.pitch != nil } ?? false)
-                let down = above ? Stop.pace.onto : Stop.pace.down
+                let down = above ? Self.landing : Stop.pace.down
                 let arrive = above ? start - Stop.landing.laid * down.underlying : start - 0.09
                 let spot = Space.Physical.metres(place)
                 stops[string].append(
@@ -261,6 +266,9 @@ extension Performer.Fiddler {
     /// Where the bow touches, as a share of the sounding length from the bridge, for the softest and the loudest note
     /// (chosen).
     public static var beta: (far: Double, near: Double) { (0.1, 1.0 / 12) }
+    /// How long a finger takes to come down onto a string that sounds under the bow (chosen: a player's finger
+    /// lands in about a hundredth of a second; slower, and the string is damped under it before the new note).
+    public static var landing: Time.Duration.Value<Double> { Time.Duration.seconds(0.012) }
     /// How much of the bow's hair a player draws before turning it (chosen: a violin bow's hair is 0.65 m long, a
     /// cello bow's 0.60 m).
     public static var bow: Space::Space.Length<Space.Physical, Double> { Space.Physical.metres(0.55) }
@@ -311,7 +319,7 @@ extension Performer.Fiddler {
         guard cents != 0 else { return place }
         let vibrato = Self.vibrato
         let shaking = Self.shaking
-        let wander = Performer.Wander(at: Time.Duration.seconds(start), string: string)
+        let wander = Performer.Wander(at: Time.Duration.seconds(start), string: string, more: [place.bitPattern, end.bitPattern])
         let delay = vibrato.delay * (1 + 0.5 * wander.draw(0, channel: 7))
         let length = instrument.length.underlying
         let reach = (length - place) * (1 - Double.math.pow(2, -cents / 1_200))
