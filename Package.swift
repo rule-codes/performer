@@ -18,7 +18,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/signal", branch: "main"),
         .package(url: "https://github.com/rule-codes/dependency", branch: "main"),
         .package(url: "https://github.com/rule-codes/easing", branch: "main"),
-        .package(url: "https://github.com/rule-codes/geometry", branch: "main", traits: ["Affine"]),
         .package(url: "https://github.com/rule-codes/lock", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-cache", branch: "main"),
@@ -44,22 +43,22 @@ let package = Package(
             name: "Performer Stage",
             dependencies: [
                 .target(name: "Performer"),
-                .product(name: "Acoustics Room", package: "acoustics-room", condition: .when(traits: ["Stage"])),
-                .product(name: "Lock", package: "lock", condition: .when(traits: ["Stage"])),
-                .product(name: "Byte", package: "byte", condition: .when(traits: ["Stage"])),
-                .product(name: "File Cache", package: "file-cache", condition: .when(traits: ["Stage"])),
-                .product(name: "FIPS 180-4", package: "fips-180-4", condition: .when(traits: ["Stage"])),
-                .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
-                .product(name: "Signal", package: "signal", condition: .when(traits: ["Stage"])),
-                .product(name: "Threefry", package: "threefry", condition: .when(traits: ["Stage"])),
+                .product(name: "Acoustics Room", package: "acoustics-room"),
+                .product(name: "Lock", package: "lock"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "File Cache", package: "file-cache"),
+                .product(name: "FIPS 180-4", package: "fips-180-4"),
+                .product(name: "Rate", package: "rate"),
+                .product(name: "Signal", package: "signal"),
+                .product(name: "Threefry", package: "threefry"),
             ]
         ),
         .testTarget(
             name: "Performer Stage Tests",
             dependencies: [
                 .target(name: "Performer Stage"),
-                .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
-                .product(name: "Signal", package: "signal", condition: .when(traits: ["Stage"])),
+                .product(name: "Rate", package: "rate"),
+                .product(name: "Signal", package: "signal"),
             ]
         ),
         .testTarget(

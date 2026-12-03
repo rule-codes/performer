@@ -122,7 +122,7 @@
             }
             let jobs = passages.sorted { $0.cost > $1.cost }.map { Job.passage($0.place, $0.passage) } + cues.indices.map { Job.effect($0) }
 
-            // A short trial of each player, as it plays now: what a kept passage is kept under.
+            // WHY: a short trial of each player, as it plays now, is what a kept passage is kept under.
             var trials: [Performer.Player: [Byte]] = [:]
             if store != nil {
                 for part in parts where trials[part.player] == nil {
@@ -154,8 +154,13 @@
                     } else {
                         heard = player.heard(passage, on: lute, interval: interval)
                         // WHY: a passage that cannot be kept is still heard; the next run plays it again.
-                        if let store, let key { try? store.keep(Self.bytes(heard), for: key) }
+                        if let store, let key {
+                            do throws(File.Cache.Error) {
+                                try store.keep(Self.bytes(heard), for: key)
+                            } catch {}
+                        }
                     }
+
                 case .effect(let place): heard = [sound(cues[place].effect, UInt64(place))]
                 }
                 done.withLock { $0[index] = heard }
@@ -184,7 +189,7 @@
             var bytes: [Byte] = []
             bytes.reserveCapacity(8 + ears.reduce(0) { $0 + 8 + 8 * $1.count })
             func add(_ value: UInt64) {
-                for shift in 0..<8 { bytes.append(Byte(bitPattern: UInt8(truncatingIfNeeded: value >> UInt64(8 * shift)))) }
+                (0..<8).forEach { shift in bytes.append(Byte(bitPattern: UInt8(truncatingIfNeeded: value >> UInt64(8 * shift)))) }
             }
             add(UInt64(ears.count))
             for ear in ears {
@@ -200,7 +205,7 @@
             func next() -> UInt64? {
                 guard at + 8 <= bytes.count else { return nil }
                 var value: UInt64 = 0
-                for shift in 0..<8 { value |= UInt64(bytes[at + shift].bitPattern) << UInt64(8 * shift) }
+                (0..<8).forEach { shift in value |= UInt64(bytes[at + shift].bitPattern) << UInt64(8 * shift) }
                 at += 8
                 return value
             }
