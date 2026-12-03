@@ -112,7 +112,7 @@ extension `Performer Tests`.Reference {
 
     /// The same two renders with the strings' physical losses in place of the fitted ring times. The bass's hash is
     /// printed, and recorded only once it is heard and approved. The lute's is recorded: it is the rebuilt lute of
-    /// the blind pair (rule-codes/Issues#351).
+    /// the blind pair.
     @Test func `With physical losses both references render, finite and sounding`() {
         let bass = Self.bass(Instrument.Contrabass(ringing: .physical))
         let lute = Self.lute(Instrument.Lute(ringing: .physical), on: Self.resonance)
