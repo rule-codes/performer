@@ -1,3 +1,4 @@
+internal import Dependency
 internal import Easing
 internal import Numeric
 
@@ -35,6 +36,7 @@ extension Performer {
             self.instrument = instrument
             let open = Fiddle.open
             let length = instrument.length.underlying
+            let tuning = Dependency.Scope.current[Instrument.Tuning.self]
             var stops = [[Stop]](repeating: [], count: open.count)
             var strokes = [[Stroke]](repeating: [], count: open.count)
             var held = [[(start: Double, end: Double, place: Double, cents: Double)]](repeating: [], count: open.count)
@@ -42,12 +44,22 @@ extension Performer {
             var assigned: [(note: Note, string: Int)] = []
             for note in notes.sorted(by: { $0.start < $1.start }) {
                 guard let pitch = note.pitch else { continue }
-                let reaching = open.indices.filter { open[$0] <= pitch }.reversed()
                 let start = note.start.underlying
-                let string =
-                    reaching.first { ends[$0] <= start + Self.overlap.underlying } ?? reaching.first ?? 0
+                let reaching = open.indices.filter { open[$0] <= pitch }.reversed()
+                let free = reaching.filter { ends[$0] <= start + Self.overlap.underlying }
+                // WHY: an open string has no finger to shake, so a held note that asks for vibrato goes to the string
+                // below, stopped, as a player takes it.
+                let shaken = (note.vibrato ?? Self.vibrato.cents) != 0 && note.held >= Self.long
+                let stopped = free.first { !shaken || pitch.semitones(from: open[$0]) > 0 }
+                let string = stopped ?? free.first ?? reaching.first ?? 0
                 ends[string] = start + note.held.underlying
                 assigned.append((note, string))
+            }
+            /// Whether the bow stays on the string from `one` into `next` on the same string: a slur, or two notes
+            /// with no more than a breath between them, which a player joins with a change of bow.
+            func joins(_ one: Note, _ next: Note) -> Bool {
+                let gap = next.start.underlying - (one.start + one.held).underlying
+                return one.start < next.start && gap <= (next.slurred ? Self.slur : Self.legato).underlying
             }
             var direction = 1.0
             var onset = -Double.infinity
@@ -57,30 +69,36 @@ extension Performer {
                 let string = one.string
                 let start = note.start.underlying
                 let following = assigned.dropFirst(index + 1).first { $0.string == string }?.note
+                let after = index + 1 < assigned.count ? assigned[index + 1] : nil
+                let before = index > 0 ? assigned[index - 1] : nil
                 let next = following?.start.underlying
-                // WHY: a slur joins two notes on one string that meet; across strings or a gap it is a new stroke.
-                let joined = note.slurred && Self.meets(previous[string], start)
-                let joining = following.map { $0.slurred && Self.meets(note, $0.start.underlying) } ?? false
-                if joined, let last = strokes[string].last {
+                let joined = previous[string].map { joins($0, note) } ?? false
+                let joining = following.map { joins(note, $0) } ?? false
+                // WHY: a slur that crosses to another string keeps the bow going the same way; the bow rolls from
+                // one string onto the next, already moving.
+                let crossed = !joined && note.slurred && (before.map { $0.string != string && joins($0.note, note) } ?? false)
+                let crossing = !joining && (after.map { $0.note.slurred && $0.string != string && joins(note, $0.note) } ?? false)
+                if joined, note.slurred, let last = strokes[string].last {
                     direction = last.speed.underlying < 0 ? -1 : 1
-                } else if start - onset > Self.together.underlying {
+                } else if !crossed, start - onset > Self.together.underlying {
                     direction = -direction
                     onset = start
                 }
-                previous[string] = note
                 let raised = note.pitch.map { Double($0.semitones(from: open[string])) } ?? 0
                 let stopped = raised > 0.5
                 let place = stopped ? instrument.place(raising: raised, on: Cardinal(UInt(string))).underlying : 0
                 let ending =
                     joining
                     ? next ?? start + note.held.underlying
-                    : Swift.min(
-                        start + note.held.underlying,
-                        next.map { $0 - Stroke.landing.underlying / 2 } ?? .infinity
-                    )
+                    : crossing
+                        ? (after?.note.start.underlying ?? start) + Stroke.lift.underlying
+                        : Swift.min(
+                            start + note.held.underlying,
+                            next.map { $0 - Stroke.landing.underlying - Stroke.stopping.resting.underlying - Stroke.lift.underlying } ?? .infinity
+                        )
                 let strength = Swift.min(Swift.max(note.strength, 0), 1)
-                let speed = Self.speed.slow + (Self.speed.fast - Self.speed.slow) * strength
-                let beta = Self.beta.far + (Self.beta.near - Self.beta.far) * strength
+                let speed = Self.drawn(strength)
+                let beta = Self.beta.far * Double.math.pow(Self.beta.near / Self.beta.far, strength)
                 let rosin = instrument.rosin
                 let impedance = instrument.impedance(of: Cardinal(UInt(string)))
                 let pressure = instrument.pressure(of: Cardinal(UInt(string)))
@@ -91,44 +109,100 @@ extension Performer {
                     // WHY: the swell moves the bow's speed as a stronger note's would, and its force with it, at the
                     // note's own place, so the bow stays at the same share of Schelleng's most force.
                     let crest = Swift.min(Swift.max(strength + note.swell, 0), 1)
-                    let fast = Self.speed.slow + (Self.speed.fast - Self.speed.slow) * crest
+                    let fast = Self.drawn(crest)
                     swell = Stroke.Swell(
                         speed: Velocity.amount(direction * fast),
                         force: Force.newtons(pressure * 2 * impedance * fast / (grip * beta))
                     )
                 }
-                let from =
-                    joined ? strokes[string].last.flatMap { $0.bow(at: $0.end - Time.Duration.seconds(1e-9)) } : nil
+                let at = Space.Physical.metres(length - beta * (length - place))
+                let from: Acoustics.String.Bow? =
+                    joined
+                    ? strokes[string].last.flatMap { $0.bow(at: $0.end - Time.Duration.seconds(1e-9)) }
+                    : crossed
+                        ? Acoustics.String.Bow(place: at, speed: Velocity.amount(direction * speed), force: .zero, rosin: rosin)
+                        : nil
+                let period = 1 / (note.pitch?.frequency(in: tuning).underlying ?? 440)
+                let rise = Swift.min(Swift.max(Self.speaking.periods * period, Self.speaking.least), Self.speaking.most)
                 strokes[string].append(
                     Stroke(
                         start: Time.Duration.seconds(start),
                         end: Time.Duration.seconds(ending),
-                        place: Space.Physical.metres(length - beta * (length - place)),
+                        place: at,
                         speed: Velocity.amount(direction * speed),
                         force: Force.newtons(pressure * most),
                         rosin: rosin,
                         swell: swell,
                         from: from,
-                        into: joining
+                        into: joining,
+                        rise: Time.Duration.seconds(rise),
+                        ending: crossing ? .lifted : .stopped,
+                        // WHY: notes the bow joins are drawn by one arm in one motion, so they share its unrest and
+                        // the hair is in one place on both sides of a join.
+                        wander: (joined ? strokes[string].last?.wander : nil) ?? Performer.Wander(at: note.start, string: string)
                     )
                 )
-                guard stopped else { continue }
-                let at = Space.Physical.metres(place)
-                let leave = next ?? ending + Self.ringing.underlying
+                let earlier = previous[string]
+                previous[string] = note
+                // WHY: a note ends when the player ends it. As the bow comes to rest the stopping finger relaxes and
+                // lies on the string, or a finger is laid on an open one, and takes its weight off only once the
+                // string is still; lifted from a string that moves, it would hand the note to the open string.
+                let lift = joining ? 0 : Stop.periods * period
+                let lying = (Stop.pace.relax + Self.ringing).underlying
+                let leave = joining ? ending : Swift.min(ending + lying, next.map { $0 - lift - 0.09 } ?? .infinity)
+                let release = joining ? ending : Swift.max(Swift.min(ending, leave - Stop.pace.relax.underlying), start)
+                guard stopped else {
+                    guard !joining, !crossing else { continue }
+                    let spot = Space.Physical.metres(Self.lying * length)
+                    let tip = instrument.fingertip(at: spot, centre: .zero)
+                    stops[string].append(
+                        Stop(
+                            .ending,
+                            arrive: Time.Duration.seconds(release),
+                            release: Time.Duration.seconds(release),
+                            leave: Time.Duration.seconds(leave),
+                            lift: Time.Duration.seconds(lift),
+                            tip: tip,
+                            flat: instrument.flat(at: spot, centre: .zero),
+                            pressed: instrument.pressed(at: spot),
+                            touch: tip.radius - Self.weight,
+                            laid: instrument.laid(at: spot, on: Cardinal(UInt(string)))
+                        )
+                    )
+                    held[string].append((start, ending, 0, 0))
+                    continue
+                }
+                if joined, earlier?.pitch == note.pitch, !stops[string].isEmpty {
+                    // WHY: a pitch played again keeps its finger down.
+                    stops[string][stops[string].endIndex - 1].release = Time.Duration.seconds(release)
+                    stops[string][stops[string].endIndex - 1].leave = Time.Duration.seconds(leave)
+                    stops[string][stops[string].endIndex - 1].lift = Time.Duration.seconds(lift)
+                    held[string][held[string].endIndex - 1].end = ending
+                    continue
+                }
+                // WHY: onto a string that sounds, a finger above the one that holds it comes down as the note
+                // starts: any sooner and the new pitch sounds before its time. One below it changes nothing until
+                // the upper one lifts, so it is set early.
+                let above = joined && place > (held[string].last?.place ?? -1) && (earlier.map { $0.pitch != nil } ?? false)
+                let down = above ? Stop.pace.onto : Stop.pace.down
+                let arrive = above ? start - Stop.landing.laid * down.underlying : start - 0.09
+                let spot = Space.Physical.metres(place)
                 stops[string].append(
                     Stop(
                         .pressed,
-                        arrive: Time.Duration.seconds(start - 0.09),
-                        release: Time.Duration.seconds(Swift.min(ending + Self.ringing.underlying, leave - 0.03)),
+                        arrive: Time.Duration.seconds(arrive),
+                        down: down,
+                        release: Time.Duration.seconds(release),
                         leave: Time.Duration.seconds(leave),
-                        tip: instrument.fingertip(at: at, centre: .zero),
-                        flat: instrument.flat(at: at, centre: .zero),
-                        pressed: instrument.pressed(at: at),
-                        touch: instrument.pressed(at: at) + Space.Physical.metres(0.002),
-                        laid: instrument.laid(at: at, on: Cardinal(UInt(string)))
+                        lift: Time.Duration.seconds(lift),
+                        tip: instrument.fingertip(at: spot, centre: .zero),
+                        flat: instrument.flat(at: spot, centre: .zero),
+                        pressed: instrument.pressed(at: spot),
+                        touch: instrument.pressed(at: spot) + Space.Physical.metres(0.002),
+                        laid: instrument.laid(at: spot, on: Cardinal(UInt(string)))
                     )
                 )
-                held[string].append((start, ending, place, note.vibrato ?? Self.vibrato.cents))
+                held[string].append((start, ending, place, note.vibrato ?? Self.vibrato.cents * (0.6 + 0.8 * strength)))
             }
             self.stops = stops
             self.strokes = strokes
@@ -157,6 +231,10 @@ extension Performer.Fiddler {
     /// pressure that settles (`Instrument.Bowed.pressure(of:)`). That leaves about 10 dB between the softest and the
     /// loudest note, where Helmholtz motion's amplitude, v / β, would give 20 dB.
     public static var speed: (slow: Double, fast: Double) { (0.2, 0.5) }
+    /// How fast the bow is drawn for a note of `strength`, from 0 to 1. WHY: the level a bowed string gives goes
+    /// with the bow's speed over its distance from the bridge, and both go from their softest to their loudest by
+    /// equal ratios for equal steps of strength, so equal steps of strength are equal steps in decibels.
+    public static func drawn(_ strength: Double) -> Double { speed.slow * Double.math.pow(speed.fast / speed.slow, strength) }
     /// Where the bow touches, as a share of the sounding length from the bridge, for the softest and the loudest note
     /// (chosen).
     public static var beta: (far: Double, near: Double) { (0.1, 1.0 / 12) }
@@ -164,8 +242,23 @@ extension Performer.Fiddler {
     public static var overlap: Time.Duration.Value<Double> { Time.Duration.seconds(0.03) }
     /// Notes starting within this of each other are one onset, bowed the same way.
     public static var together: Time.Duration.Value<Double> { Time.Duration.seconds(0.02) }
-    /// How long a stopping finger stays down after its note's bow has left, so the note rings on.
+    /// How long a relaxed finger lies on the string after its note, before it leaves (chosen).
     public static var ringing: Time.Duration.Value<Double> { Time.Duration.seconds(0.25) }
+    /// Where a finger is laid on an open string to end its note, as a share of the string from the nut, and how far
+    /// it presses the resting string down (chosen).
+    public static var lying: Double { 0.3 }
+    public static var weight: Space::Space.Length<Space.Physical, Double> { Space.Physical.metres(0.0015) }
+    /// The longest gap between two notes on one string over which the bow stays on it and changes direction, and
+    /// the longest over which a slur still holds (chosen). WHY: a player reads a note written a little short of the
+    /// next as played to it; only a real rest lifts the bow.
+    public static var legato: Time.Duration.Value<Double> { Time.Duration.seconds(0.2) }
+    public static var slur: Time.Duration.Value<Double> { Time.Duration.seconds(1) }
+    /// From how long a note is held that its vibrato decides its string (chosen).
+    public static var long: Time.Duration.Value<Double> { Time.Duration.seconds(0.4) }
+    /// How long the bow takes to reach its speed from rest: so many periods of the note, within bounds (chosen). A low string needs longer to speak than a high one, as its periods are longer.
+    public static var speaking: (periods: Double, least: Double, most: Double) {
+        (8, 0.03, 0.25)
+    }
     /// The vibrato: how fast, how wide either way in cents, and when it starts after the note and how long it takes
     /// to widen (chosen, near what violinists measure: about 5.5 Hz and a fifth of a semitone).
     public static var vibrato: (rate: Double, cents: Double, delay: Double, widen: Double) { (5.5, 20, 0.15, 0.25) }
@@ -177,20 +270,37 @@ extension Performer.Fiddler {
         return note.start.underlying < start && end >= start - together.underlying
     }
 
+    /// How far a vibrato's speed and width stray, as shares either way, and how many times a second they change
+    /// (chosen, to fit: in a recorded violin note the rate spreads about half a hertz and the width changes 17 to
+    /// 41 % from one shake to the next).
+    public static var shaking: (rate: Double, width: Double, changing: Double) {
+        (0.07, 0.6, 3)
+    }
+
     /// Where a stopping finger is moved by vibrato at `time`, for a note from `start` to `end` stopped at `place`.
-    func trembling(_ place: Double, from start: Double, to end: Double, cents: Double, at time: Double) -> Double {
+    ///
+    /// The shake is a hand's: it starts a little sooner or later on each note, and its speed and width stray as it
+    /// goes, by the note's own unrest.
+    func trembling(_ place: Double, from start: Double, to end: Double, cents: Double, at time: Double, string: Int) -> Double {
         guard cents != 0 else { return place }
         let vibrato = Self.vibrato
+        let shaking = Self.shaking
+        let wander = Performer.Wander(at: Time.Duration.seconds(start), string: string)
+        let delay = vibrato.delay * (1 + 0.5 * wander.draw(0, channel: 7))
         let length = instrument.length.underlying
         let reach = (length - place) * (1 - Double.math.pow(2, -cents / 1_200))
         let width =
             Easing<Double>.smootherstep(
-                from: start + vibrato.delay,
-                to: start + vibrato.delay + vibrato.widen,
+                from: start + delay,
+                to: start + delay + vibrato.widen,
                 at: time
             )
             * (1 - Easing<Double>.smootherstep(from: end - 0.1, to: end, at: time))
-        return place + reach * width * Double.math.sin(2 * Double.pi * vibrato.rate * (time - start - vibrato.delay))
+            * (1 + shaking.width * wander.value(at: time, rate: shaking.changing, channel: 5))
+        // WHY: the shake's phase is its speed summed over time; a phase that strays slowly is a speed that strays.
+        // A stray of `rate` of the speed, changing `changing` times a second, is this much phase.
+        let astray = shaking.rate * vibrato.rate / shaking.changing * wander.value(at: time, rate: shaking.changing, channel: 6)
+        return place + reach * width * Double.math.sin(2 * Double.pi * (vibrato.rate * (time - start - delay) + astray))
     }
 
     /// Sets the player's fingers and bow on the strings as they are at `time`. Call it before each step.
@@ -199,7 +309,12 @@ extension Performer.Fiddler {
         for string in sounding.strings.indices.prefix(strokes.count) {
             var bow: Acoustics.String.Bow?
             for stroke in strokes[string] where stroke.near(at: time) {
-                if let drawn = stroke.bow(at: time) { bow = drawn }
+                guard var drawn = stroke.bow(at: time) else { continue }
+                // WHY: the arm's unrest moves the hair toward and away from the bridge; only the player knows where
+                // the bridge is.
+                let moved = stroke.touching(at: now, bridge: instrument.length.underlying) - stroke.place
+                drawn.place += moved
+                bow = drawn
             }
             sounding.strings[string].bow = bow
             guard stops[string].contains(where: { $0.near(at: time) }) else {
@@ -213,8 +328,9 @@ extension Performer.Fiddler {
                 for (index, stop) in stops[string].enumerated() where index % 2 == slot && stop.near(at: time) {
                     finger = stop.finger(at: time)
                     let note = notes[string][index]
+                    guard note.cents != 0 else { continue }
                     finger.place = Space.Physical.metres(
-                        trembling(note.place, from: note.start, to: note.end, cents: note.cents, at: now)
+                        trembling(note.place, from: note.start, to: note.end, cents: note.cents, at: now, string: string)
                     )
                 }
                 fingers.append(finger)

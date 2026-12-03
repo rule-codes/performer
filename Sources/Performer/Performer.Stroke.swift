@@ -2,12 +2,11 @@ internal import Easing
 internal import Numeric
 
 extension Performer {
-    /// One bow stroke on one string for one note: the bow is set down on the string, drawn, and lifted off while it is
-    /// still moving, so the string rings on after it.
+    /// One bow stroke on one string for one note: the bow is set down on the string, drawn, and stopped.
     ///
-    /// The bow comes down at no speed and presses fully before it moves, then gathers speed. It lifts in the last
-    /// moments of the note, still drawn, and slows to a stop once it is off the string. Each part runs along
-    /// swift-easing's `smootherstep`, so neither the force nor the speed jumps.
+    /// The bow comes down at no speed and presses fully before it moves, then gathers speed evenly. At the end it
+    /// slows to rest on the string, lightening as it slows, and lifts a moment later; a stroke that lets the string
+    /// ring lifts while it is still drawn. A note joined onto another takes the bow over as it is.
     public struct Stroke: Hashable, Sendable {
         /// When the bow starts to move, from the start of the performance.
         public var start: Time.Duration.Value<Double>
@@ -28,6 +27,12 @@ extension Performer {
         public var from: Acoustics.String.Bow?
         /// Whether the next note is slurred onto this stroke, so the bow stays on the string at the end.
         public var into: Bool
+        /// How long the bow takes to reach its speed from rest.
+        public var rise: Time.Duration.Value<Double>
+        /// How the stroke ends when no note is joined onto it.
+        public var ending: Ending
+        /// The unrest of the arm that draws it; nil for a bow drawn dead even.
+        public var wander: Performer.Wander?
 
         public init(
             start: Time.Duration.Value<Double>,
@@ -38,7 +43,10 @@ extension Performer {
             rosin: Acoustics.String.Rosin = .init(),
             swell: Swell? = nil,
             from: Acoustics.String.Bow? = nil,
-            into: Bool = false
+            into: Bool = false,
+            rise: Time.Duration.Value<Double> = Performer.Stroke.attack,
+            ending: Ending = .stopped,
+            wander: Performer.Wander? = nil
         ) {
             self.start = start
             self.end = end
@@ -49,6 +57,9 @@ extension Performer {
             self.swell = swell
             self.from = from
             self.into = into
+            self.rise = rise
+            self.ending = ending
+            self.wander = wander
         }
     }
 }
@@ -56,63 +67,107 @@ extension Performer {
 extension Performer.Stroke {
     /// How long before the bow moves it comes down onto the string (chosen).
     public static let landing = Time.Duration.seconds(0.015)
-    /// How long the bow takes to reach its speed (chosen).
+    /// How long the bow takes to reach its speed when nothing says otherwise, and to go from one joined note's bow
+    /// to the next's (chosen).
     public static let attack = Time.Duration.seconds(0.04)
     /// How long before the end the bow starts to lift, and how long it slows after (chosen).
     public static let lift = Time.Duration.seconds(0.03)
+    /// How long before the end a bow that stops on the string starts to slow, and how long it rests there before it
+    /// lifts (chosen).
+    public static let stopping = (slowing: Time.Duration.seconds(0.08), resting: Time.Duration.seconds(0.12))
+    /// The share of its force a bow presses with once it has come to rest on the string at a note's end (chosen):
+    /// it slows and lightens together, as an arm does that stops.
+    public static let standing = 0.15
+
+    /// When the bow has left the string.
+    var gone: Time.Duration.Value<Double> {
+        into ? end : ending == .stopped ? end + Self.stopping.resting + Self.lift : end + Self.lift
+    }
 
     /// Whether the bow is on or near the string at `time`.
     public func near(at time: Time.Duration.Value<Double>) -> Bool {
-        time >= start - (from == nil ? Self.landing : .zero) && time < end + (into ? .zero : Self.lift)
+        time >= start - (from == nil ? Self.landing : .zero) && time < gone
     }
+
+    /// How far the arm's unrest moves the bow's speed, its force and its place, as shares either way, and how many
+    /// times a second it changes (chosen, to fit: a recorded violin note held without vibrato moves 3 to 5 dB in
+    /// level and 3 to 17 dB in each partial over seconds).
+    public static let unrest = (speed: 0.08, force: 0.03, place: 0.06, rate: 1.3)
 
     /// The speed and force the bow is drawn with at `time`, before it lands or lifts: its own, or on the way to
-    /// `swell` and back.
+    /// `swell` and back, moved by the arm's unrest.
     func drawing(at time: Double) -> (speed: Velocity.Value<Double>, force: Force.Value<Double>) {
-        guard let swell else { return (speed, force) }
-        let along = Swift.min(Swift.max((time - start.underlying) / (end - start).underlying, 0), 1)
-        let rise = Double.math.sin(Double.pi * along)
-        return (speed + (swell.speed - speed) * rise, force + (swell.force - force) * rise)
+        var drawn = (speed: speed, force: force)
+        if let swell {
+            let along = Swift.min(Swift.max((time - start.underlying) / (end - start).underlying, 0), 1)
+            let rise = Double.math.sin(Double.pi * along)
+            drawn = (speed + (swell.speed - speed) * rise, force + (swell.force - force) * rise)
+        }
+        guard let wander else { return drawn }
+        let rate = Self.unrest.rate
+        let faster = 1 + Self.unrest.speed * wander.value(at: time, rate: rate, channel: 1)
+        // WHY: the most force a string takes grows with the bow's speed and falls with its distance from the bridge.
+        // The arm keeps its share of it, so the force follows both; only a small part of it strays alone.
+        let harder = faster / away(at: time) * (1 + Self.unrest.force * wander.value(at: time, rate: rate, channel: 2))
+        return (drawn.speed * faster, drawn.force * harder)
     }
 
+    /// How far from the bridge the arm's unrest has the hair at `time`, as a share of its own distance.
+    func away(at time: Double) -> Double {
+        guard let wander else { return 1 }
+        return 1 + Self.unrest.place * wander.value(at: time, rate: Self.unrest.rate, channel: 3)
+    }
+
+    /// Where the hair touches the string at `time`: its own place, moved by the arm's unrest toward and away from
+    /// the bridge, which `length` from the nut is.
+    func touching(at time: Double, bridge length: Double) -> Space::Space.Length<Space.Physical, Double> {
+        guard wander != nil else { return place }
+        return Space.Physical.metres(length - (length - place.underlying) * away(at: time))
+    }
+
+    /// The share of its force a stopping bow presses with when it still moves at `share` of its speed.
+    static func pressing(_ share: Double) -> Double { standing + (1 - standing) * share.magnitude }
+
     /// The bow as it is at `time`, or nil once it has left.
+    ///
+    /// Its speed goes from where it starts (rest, or the bow of the note before) to its own over the start, and at
+    /// the end to rest, unless a note is joined on.
     public func bow(at time: Time.Duration.Value<Double>) -> Acoustics.String.Bow? {
         guard near(at: time) else { return nil }
         let time = time.underlying
         let start = start.underlying
         let end = end.underlying
-        let landing = Self.landing.underlying
-        let lift = Self.lift.underlying
-        let attack = Self.attack.underlying
         let drawn = drawing(at: time)
-        guard from != nil || into else {
-            let pressing =
-                Easing<Double>.smootherstep(from: start - landing, to: start, at: time)
-                * (1 - Easing<Double>.smootherstep(from: end - lift, to: end, at: time))
-            let moving =
-                Easing<Double>.smootherstep(from: start, to: start + attack, at: time)
-                * (1 - Easing<Double>.smootherstep(from: end, to: end + lift, at: time))
-            return Acoustics.String.Bow(
-                place: place,
-                speed: drawn.speed * moving,
-                force: drawn.force * pressing,
-                rosin: rosin
-            )
-        }
-        var bow = Acoustics.String.Bow(place: place, speed: drawn.speed, force: drawn.force, rosin: rosin)
+        var place = place
+        var speed: Velocity.Value<Double>
+        var force: Force.Value<Double>
         if let from {
-            let joining = Easing<Double>.smootherstep(from: start, to: start + attack, at: time)
-            bow.place = from.place + (place - from.place) * joining
-            bow.speed = from.speed + (drawn.speed - from.speed) * joining
-            bow.force = from.force + (drawn.force - from.force) * joining
+            let joining = Easing<Double>.smootherstep(from: start, to: start + Self.attack.underlying, at: time)
+            place = from.place + (place - from.place) * joining
+            speed = from.speed + (drawn.speed - from.speed) * joining
+            force = from.force + (drawn.force - from.force) * joining
         } else {
-            bow.force *= Easing<Double>.smootherstep(from: start - landing, to: start, at: time)
-            bow.speed *= Easing<Double>.smootherstep(from: start, to: start + attack, at: time)
+            // WHY: a string speaks soonest under a bow that gathers speed evenly (Guettler 2002, "On the creation of
+            // the Helmholtz motion in bowed strings"), so the speed rises along a straight line.
+            let moving = Swift.min(Swift.max((time - start) / rise.underlying, 0), 1)
+            let landed = Easing<Double>.smootherstep(from: start - Self.landing.underlying, to: start, at: time)
+            speed = drawn.speed * moving
+            force = drawn.force * landed
         }
-        if !into {
-            bow.force *= 1 - Easing<Double>.smootherstep(from: end - lift, to: end, at: time)
-            bow.speed *= 1 - Easing<Double>.smootherstep(from: end, to: end + lift, at: time)
+        guard !into else { return Acoustics.String.Bow(place: place, speed: speed, force: force, rosin: rosin) }
+        switch ending {
+        case .lifted:
+            let lift = Self.lift.underlying
+            force *= (1 - Easing<Double>.smootherstep(from: end - lift, to: end, at: time))
+            speed *= (1 - Easing<Double>.smootherstep(from: end, to: end + lift, at: time))
+
+        case .stopped:
+            let slowing = Swift.min(Self.stopping.slowing.underlying, (end - start) / 2)
+            let rested = end + Self.stopping.resting.underlying
+            let moving = 1 - Easing<Double>.smootherstep(from: end - slowing, to: end, at: time)
+            speed *= moving
+            force *= Self.pressing(moving) * (1 - Easing<Double>.smootherstep(from: rested, to: rested + Self.lift.underlying, at: time))
         }
-        return bow
+        return Acoustics.String.Bow(place: place, speed: speed, force: force, rosin: rosin)
     }
 }

@@ -8,15 +8,22 @@ extension `Performer Tests` {
 
 extension `Performer Tests`.Playing {
     /// The part rendered in one call is the same, sample for sample, as the same performance stepped by hand the way
-    /// the reference renders step it.
+    /// the reference renders step it. Kept every second step it is low-passed first: a plucked bass note holds next
+    /// to nothing above half the kept rate, so it stays within a hundredth of its peak of the steps themselves, at
+    /// the same times.
     @Test func `A part heard in one call equals the same performance stepped by hand`() {
         let bass = Instrument.Contrabass()
         let interval = 1 / 96_000.0
         let player = Performer.Bassist([.init(at: 0.02, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.05)], on: bass)
         var first = `Performer Tests`.Seeded(state: 7)
         var second = `Performer Tests`.Seeded(state: 7)
+        var third = `Performer Tests`.Seeded(state: 7)
         let heard = player.heard(
             on: bass.sounding(heard: 2, every: Time.Duration.seconds(interval), using: &first),
+            lasting: 0.1
+        )
+        let halved = player.heard(
+            on: bass.sounding(heard: 2, every: Time.Duration.seconds(interval), using: &third),
             lasting: 0.1,
             keeping: 2
         )
@@ -25,14 +32,16 @@ extension `Performer Tests`.Playing {
         (0..<Int((0.1 / interval).rounded())).forEach { step in
             player.play(&sounding, at: Time.Duration.seconds(Double(step) * interval))
             sounding.advance()
-            if step % 2 == 0 {
-                stepped[0].append(sounding.heard[0])
-                stepped[1].append(sounding.heard[1])
-            }
+            stepped[0].append(sounding.heard[0])
+            stepped[1].append(sounding.heard[1])
         }
         #expect(heard == stepped)
-        #expect(heard[0].count == 4_800)
-        #expect(heard[0].contains { $0 != 0 })
+        #expect(halved[0].count == 4_800)
+        let peak = stepped[0].map(\.magnitude).max() ?? 0
+        #expect(peak > 0)
+        // The last 64 kept values are left out: there the low-pass meets the silence after the performance.
+        let apart = halved[0].indices.dropLast(64).map { (halved[0][$0] - stepped[0][2 * $0]).magnitude }.max() ?? 0
+        #expect(apart < 0.01 * peak, "kept every second step: \(apart / peak) of the peak apart")
     }
 }
 

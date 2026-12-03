@@ -51,7 +51,7 @@ extension `Performer Tests`.Fiddler {
         #expect(first * third < 0)
     }
 
-    @Test func `A stroke comes down still, draws, and lifts off while still moving`() {
+    @Test func `A stroke comes down, draws, and stops lightly on the string before it lifts`() {
         let stroke = Performer.Stroke(
             start: 1,
             end: 2,
@@ -59,14 +59,62 @@ extension `Performer Tests`.Fiddler {
             speed: Velocity.amount(0.2),
             force: Force.newtons(0.5)
         )
+        let standing = 0.5 * Performer.Stroke.standing
         #expect(stroke.bow(at: 0.98) == nil)
         let landed = stroke.bow(at: 1)!
         #expect(landed.speed == .zero && abs(landed.force.underlying - 0.5) < 1e-12)
         let drawn = stroke.bow(at: 1.5)!
         #expect(abs(drawn.speed.underlying - 0.2) < 1e-12 && abs(drawn.force.underlying - 0.5) < 1e-12)
+        let stopped = stroke.bow(at: 2)!
+        #expect(stopped.speed == .zero && abs(stopped.force.underlying - standing) < 1e-12)
+        let resting = stroke.bow(at: 2.1)!
+        #expect(resting.speed == .zero && abs(resting.force.underlying - standing) < 1e-12)
+        #expect(stroke.bow(at: 2.16) == nil)
+    }
+
+    @Test func `A stroke that lets the string ring lifts off while still moving`() {
+        let stroke = Performer.Stroke(
+            start: 1,
+            end: 2,
+            place: 0.3,
+            speed: Velocity.amount(0.2),
+            force: Force.newtons(0.5),
+            ending: .lifted
+        )
         let off = stroke.bow(at: 2)!
         #expect(off.force == .zero && abs(off.speed.underlying - 0.2) < 1e-12)
         #expect(stroke.bow(at: 2.04) == nil)
+    }
+
+    @Test func `A bow speeds up over more of a low note's start than a high one's`() {
+        let low = Performer.Cellist([Self.note(0, 24, held: 1)], on: .init()).strokes.flatMap { $0 }[0]
+        let high = Performer.Cellist([Self.note(0, 60, held: 1)], on: .init()).strokes.flatMap { $0 }[0]
+        #expect(low.rise > high.rise)
+    }
+
+    @Test func `Equal steps of strength are equal steps in decibels of bow speed over bow place`() {
+        func level(_ strength: Double) -> Double {
+            let stroke = Performer.Violinist([Self.note(0, 59, held: 0.3, strength: strength)], on: .init()).strokes[2][0]
+            let violin = Instrument.Violin()
+            let stopped = violin.place(raising: 2, on: Cardinal(UInt(2))).underlying
+            let beta = (violin.length.underlying - stroke.place.underlying) / (violin.length.underlying - stopped)
+            return 20 * log10(abs(stroke.speed.underlying) / beta)
+        }
+        let steps = [level(0.2) - level(0), level(0.6) - level(0.4), level(1) - level(0.8)]
+        #expect(steps.allSatisfy { abs($0 - steps[0]) < 1e-9 })
+        #expect(abs(level(1) - level(0) - 20 * log10(3)) < 1e-9)
+    }
+
+    @Test func `A held note that shakes goes to a stopped string; a short one may take the open string`() {
+        // A4 is the violin's open A string.
+        let held = Performer.Violinist([Self.note(0, 57, held: 1)], on: .init())
+        #expect(held.strokes[1].count == 1 && held.stops[1].first?.kind == .pressed)
+        let short = Performer.Violinist([Self.note(0, 57, held: 0.2)], on: .init())
+        #expect(short.strokes[2].count == 1)
+        let still = Performer.Violinist([Self.note(0, 57, held: 1).vibrato(0)], on: .init())
+        #expect(still.strokes[2].count == 1)
+        // The open string's note is ended by a finger laid on it.
+        #expect(still.stops[2].first?.kind == .ending)
     }
 
     /// What a performance gives one direction, and the seconds of computing each second of it took.
@@ -147,7 +195,7 @@ extension `Performer Tests`.Fiddler {
             on: .init()
         )
         #expect(plain.strokes == asked.strokes)
-        #expect(plain.strokes[2].allSatisfy { $0.swell == nil && $0.from == nil && !$0.into })
+        #expect(plain.strokes.flatMap { $0 }.allSatisfy { $0.swell == nil })
     }
 
     @Test func `A note with no vibrato keeps its finger still`() {
@@ -168,12 +216,13 @@ extension `Performer Tests`.Fiddler {
     }
 
     @Test func `A slurred note carries on in the bow of the one before, without lifting or turning it`() {
-        let slurred = Performer.Violinist(Self.line { $0 > 0 ? $1.slurred() : $1 }, on: .init())
+        let slurred = Performer.Violinist(Self.line { ($0 > 0 ? $1.slurred() : $1).vibrato(0) }, on: .init())
         let strokes = slurred.strokes[2]
         #expect(strokes.count == 3)
         #expect(strokes.dropLast().allSatisfy { $0.into })
         #expect(strokes.dropFirst().allSatisfy { $0.from != nil })
         #expect(Set(strokes.map { $0.speed.underlying > 0 }).count == 1)
+        #expect(Set(strokes.map(\.wander)).count == 1)
         for (before, after) in zip(strokes, strokes.dropFirst()) {
             let leaving = before.bow(at: before.end - Time.Duration.seconds(1e-9))!
             let taking = after.bow(at: after.start)!
@@ -185,21 +234,42 @@ extension `Performer Tests`.Fiddler {
                 #expect(bow.force.underlying > 0.5 * min(before.force.underlying, after.force.underlying))
             }
         }
-        // Played apart, each note lifts the bow and turns it.
-        let apart = Performer.Violinist(Self.line(), on: .init()).strokes[2]
-        #expect(apart[0].bow(at: apart[1].start - Time.Duration.seconds(0.009))!.force.underlying < 1e-3)
-        #expect(apart[0].speed.underlying * apart[1].speed.underlying < 0)
+    }
+
+    @Test func `Notes that follow each other are joined by a bow that turns on the string; a rest lifts it`() {
+        let joined = Performer.Violinist(Self.line { $1.vibrato(0) }, on: .init()).strokes[2]
+        #expect(joined.count == 3)
+        for (before, after) in zip(joined, joined.dropFirst()) {
+            #expect(before.into && after.from != nil)
+            #expect(before.speed.underlying * after.speed.underlying < 0)
+            var least = Double.infinity
+            for time in stride(from: after.start.underlying, to: after.start.underlying + 0.04, by: 0.0005) {
+                let bow = after.bow(at: Time.Duration.seconds(time))!
+                #expect(bow.force.underlying > 0)
+                least = min(least, abs(bow.speed.underlying))
+            }
+            #expect(least < 0.02)
+        }
+        // A4 and B4 half a second apart: the bow stops, rests and leaves the string, and comes down again.
+        let apart = Performer.Violinist(
+            [Self.note(0.1, 57, held: 0.3).vibrato(0), Self.note(0.9, 59, held: 0.3).vibrato(0)],
+            on: .init()
+        ).strokes[2]
+        #expect(!apart[0].into && apart[1].from == nil)
+        #expect(apart[0].bow(at: Time.Duration.seconds(0.4))!.speed == .zero)
+        #expect(apart[0].bow(at: Time.Duration.seconds(0.7)) == nil)
     }
 
     @Test func `A swelling note's bow grows to its crest at the middle and falls back, at the same share of the force`() {
         let swelled = Performer.Violinist([Self.note(0.1, 57, held: 1, strength: 0.3).swell(0.5)], on: .init())
-        let stroke = swelled.strokes[2][0]
+        // WHY: the arm's unrest moves the bow off these exact values, so it is taken away.
+        var stroke = swelled.strokes.flatMap { $0 }[0]
+        stroke.wander = nil
         guard let swell = stroke.swell else {
             Issue.record("no swell")
             return
         }
-        let fast =
-            Performer.Violinist.speed.slow + (Performer.Violinist.speed.fast - Performer.Violinist.speed.slow) * 0.8
+        let fast = Performer.Violinist.drawn(0.8)
         #expect(abs(abs(swell.speed.underlying) - fast) < 1e-12)
         let middle = stroke.bow(at: Time.Duration.seconds(0.6))!
         #expect(abs((middle.speed - swell.speed).underlying) < 1e-9)

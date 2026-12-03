@@ -18,9 +18,9 @@ extension `Performer Tests` {
 extension `Performer Tests`.Reference {
     /// The recorded hashes.
     static let expected = (
-        bass: UInt64(0x3a92_de24_5136_ff8e),
-        lute: UInt64(0x0c6b_6c18_6ec0_1d20),
-        physical: UInt64(0xf0e4_1760_b3c2_38b7)
+        bass: UInt64(0x1b67_8c17_641d_518e),
+        lute: UInt64(0x9c9d_d34e_7863_56c8),
+        physical: UInt64(0x3862_eb46_6934_6c94)
     )
 
     static let interval = 1 / 96_000.0
