@@ -50,7 +50,7 @@ extension Performer {
                 // WHY: an open string has no finger to shake, so a held note that asks for vibrato goes to the string
                 // below, stopped, as a player takes it.
                 let shaken = (note.vibrato ?? Self.vibrato.cents) != 0 && note.held >= Self.long
-                let stopped = free.first { !shaken || pitch.semitones(from: open[$0]) > 0 }
+                let stopped = free.first { !shaken || pitch.semitones.advanced(by: -(open[$0]).semitones) > 0 }
                 let string = stopped ?? free.first ?? reaching.first ?? 0
                 ends[string] = start + note.held.underlying
                 assigned.append((note, string))
@@ -102,7 +102,7 @@ extension Performer {
                     travelled = 0
                     behind = 0
                 }
-                let raised = note.pitch.map { Double($0.semitones(from: open[string])) } ?? 0
+                let raised = note.pitch.map { Double($0.semitones.advanced(by: -(open[string]).semitones)) } ?? 0
                 let stopped = raised > 0.5
                 let place = stopped ? instrument.place(raising: raised, on: Cardinal(UInt(string))).underlying : 0
                 let ending =

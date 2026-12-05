@@ -30,7 +30,7 @@ extension Performer {
             for (index, played) in strung.enumerated() {
                 let note = played.note
                 let next = strung.dropFirst(index + 1).first { $0.string == played.string }?.note.start
-                let raised = note.pitch.map { Double($0.semitones(from: open[played.string])) } ?? 0
+                let raised = note.pitch.map { Double($0.semitones.advanced(by: -(open[played.string]).semitones)) } ?? 0
                 let stopped = note.pitch != nil && raised > 0.5
                 let place = stopped ? bass.place(raising: raised, on: Cardinal(UInt(played.string))) : Self.lying
                 let kind: Stop.Kind = note.pitch == nil ? .muting : stopped ? .pressed : .ending

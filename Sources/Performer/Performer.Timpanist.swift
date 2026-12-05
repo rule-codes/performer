@@ -41,7 +41,7 @@ extension Performer.Timpanist {
     public static let set: [(diameter: Space::Space.Length<Space.Physical, Double>, range: ClosedRange<Pitch>)] = [
         (Space.Physical.metres(32 * 0.0254), Pitch(.d, octave: 2)...Pitch(.a, octave: 2)),
         (Space.Physical.metres(29 * 0.0254), Pitch(.f, octave: 2)...Pitch(.c, octave: 3)),
-        (Space.Physical.metres(26 * 0.0254), Pitch(.aSharp, octave: 2)...Pitch(.f, octave: 3)),
+        (Space.Physical.metres(26 * 0.0254), Pitch(.a.sharp, octave: 2)...Pitch(.f, octave: 3)),
         (Space.Physical.metres(23 * 0.0254), Pitch(.d, octave: 3)...Pitch(.a, octave: 3)),
     ]
 
