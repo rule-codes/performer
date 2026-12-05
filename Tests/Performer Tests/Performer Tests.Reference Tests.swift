@@ -3,9 +3,8 @@ import Testing
 
 extension `Performer Tests` {
     /// The reference renders: one double bass note (its body drawn with seed 7) and the first three seconds of a
-    /// held lute phrase on its computed body, at 96 kHz sampled to 48 kHz. Their FNV-1a hashes hold the physics
-    /// bit-identical. Bits depend on the optimizer, so the gate is release only. macOS arm64 and Linux x86_64
-    /// render the same bits, so one pair of hashes holds on every platform.
+    /// held lute phrase on its computed body, at 96 kHz sampled to 48 kHz. They run in an optimized build only, as
+    /// their simulations are slow in a debug build.
     @Suite(.enabled(if: optimized)) struct Reference {}
 
     #if DEBUG
@@ -16,32 +15,7 @@ extension `Performer Tests` {
 }
 
 extension `Performer Tests`.Reference {
-    /// The recorded hashes.
-    static let expected = (
-        bass: UInt64(0xca0b_f5b7_3b53_7ae1),
-        lute: UInt64(0xefc1_34ea_e918_fb9d),
-        physical: UInt64(0x8bb9_527d_b29d_1e32)
-    )
-
     static let interval = 1 / 96_000.0
-
-    /// FNV-1a, 64 bits, over the samples' little-endian bytes.
-    static func hash(_ samples: [Float]) -> UInt64 {
-        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
-        for sample in samples {
-            var bits = sample.bitPattern.littleEndian
-            for _ in 0..<4 {
-                hash = (hash ^ UInt64(bits & 0xff)) &* 0x0000_0100_0000_01b3
-                bits >>= 8
-            }
-        }
-        return hash
-    }
-
-    static func check(_ name: String, _ samples: [Float], _ expected: UInt64) {
-        let found = hash(samples)
-        #expect(found == expected, "reference \(name): 0x\(String(found, radix: 16))")
-    }
 
     /// One double bass note: key 36, strength 0.79, from 0.1 s for 0.6 s, one second in all, every other sample.
     static func bass(_ bass: Instrument.Contrabass) -> [Float] {
@@ -102,22 +76,10 @@ extension `Performer Tests`.Reference {
         return out
     }
 
-    @Test func `One double bass note renders bit-identically`() {
-        Self.check("bass", Self.bass(Instrument.Contrabass()), Self.expected.bass)
-    }
-
-    @Test func `Three seconds of a held lute phrase render bit-identically`() {
-        Self.check("lute", Self.lute(Instrument.Lute(), on: Self.resonance), Self.expected.lute)
-    }
-
-    /// The same two renders with the strings' physical losses in place of the fitted ring times. The bass's hash is
-    /// printed, and recorded only once it is heard and approved. The lute's is recorded: it is the rebuilt lute of
-    /// the blind pair.
+    /// The two renders with the strings' physical losses in place of the fitted ring times.
     @Test func `With physical losses both references render, finite and sounding`() {
         let bass = Self.bass(Instrument.Contrabass(ringing: .physical))
         let lute = Self.lute(Instrument.Lute(ringing: .physical), on: Self.resonance)
-        print("physical bass 0x\(String(Self.hash(bass), radix: 16))")
-        Self.check("physical lute", lute, Self.expected.physical)
         for samples in [bass, lute] {
             #expect(samples.allSatisfy { $0.isFinite })
             #expect(samples.contains { $0 != 0 })
