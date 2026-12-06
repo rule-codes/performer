@@ -189,7 +189,7 @@
             var bytes: [Byte] = []
             bytes.reserveCapacity(8 + ears.reduce(0) { $0 + 8 + 8 * $1.count })
             func add(_ value: UInt64) {
-                (0..<8).forEach { shift in bytes.append(Byte(bitPattern: UInt8(truncatingIfNeeded: value >> UInt64(8 * shift)))) }
+                for shift in (0..<8) { bytes.append(Byte(bitPattern: UInt8(truncatingIfNeeded: value >> UInt64(8 * shift)))) }
             }
             add(UInt64(ears.count))
             for ear in ears {
@@ -205,7 +205,7 @@
             func next() -> UInt64? {
                 guard at + 8 <= bytes.count else { return nil }
                 var value: UInt64 = 0
-                (0..<8).forEach { shift in value |= UInt64(bytes[at + shift].bitPattern) << UInt64(8 * shift) }
+                for shift in (0..<8) { value |= UInt64(bytes[at + shift].bitPattern) << UInt64(8 * shift) }
                 at += 8
                 return value
             }

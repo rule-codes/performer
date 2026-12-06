@@ -216,7 +216,7 @@ extension `Performer Tests`.Bassist {
         var freed = -1.0
         var ringing = 0.0
         var after = 0.0
-        (0..<Int(0.42 / interval)).forEach { step in
+        for step in (0..<Int(0.42 / interval)) {
             let time = Double(step) * interval
             player.play(&sounding, at: Time.Duration.seconds(time))
             sounding.advance()
@@ -271,7 +271,7 @@ extension `Performer Tests`.Bassist {
         let away = (0..<3).map { _ in bass.fingertip(at: Performer.Bassist.lying, centre: .init(up: 0.05)) }
         var apart = 0.0
         var loudest = 0.0
-        (0..<Int(0.2 / interval)).forEach { step in
+        for step in (0..<Int(0.2 / interval)) {
             let time = Time.Duration.seconds(Double(step) * interval)
             player.play(&bare, at: time)
             player.play(&held, at: time)

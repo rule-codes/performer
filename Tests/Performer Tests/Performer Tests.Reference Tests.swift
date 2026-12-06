@@ -27,7 +27,7 @@ extension `Performer Tests`.Reference {
         )
         let total = Int(1.0 / Self.interval)
         var out = [Float](repeating: 0, count: total / 2 + 1)
-        (0..<total).forEach { step in
+        for step in (0..<total) {
             player.play(&sounding, at: Time.Duration.seconds(Double(step) * Self.interval))
             sounding.advance()
             if step % 2 == 0 { out[step / 2] = Float(sounding.heard.reduce(0, +)) }
@@ -65,7 +65,7 @@ extension `Performer Tests`.Reference {
         let player = Performer.Lutenist(notes, on: lute)
         let total = Int(3.0 / Self.interval)
         var out = [Float](repeating: 0, count: (total / 2 + 1) * 2)
-        (0..<total).forEach { step in
+        for step in (0..<total) {
             player.play(&sounding, at: Time.Duration.seconds(Double(step) * Self.interval))
             sounding.advance()
             if step % 2 == 0 {
@@ -102,7 +102,7 @@ extension `Performer Tests`.Reference {
         let window = Int(0.05 / Self.interval)
         var previous = 0.0
         var changes: [Double] = []
-        (0..<Int(2.8 / Self.interval)).forEach { step in
+        for step in (0..<Int(2.8 / Self.interval)) {
             player.play(&sounding, at: Time.Duration.seconds(Double(step) * Self.interval))
             sounding.advance()
             let heard = sounding.heard.reduce(0, +)

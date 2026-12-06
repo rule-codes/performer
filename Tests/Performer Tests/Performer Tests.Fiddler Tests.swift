@@ -175,7 +175,7 @@ extension `Performer Tests`.Fiddler {
         var samples = [Double](repeating: 0, count: total)
         let clock = ContinuousClock()
         let began = clock.now
-        samples.indices.forEach { step in
+        for step in samples.indices {
             player.play(&sounding, at: Time.Duration.seconds(Double(step) * interval))
             sounding.advance()
             samples[step] = sounding.heard[0]
@@ -192,9 +192,9 @@ extension `Performer Tests`.Fiddler {
         let high = Int(1 / (expected / 1.06) / interval)
         var best = low
         var bestScore = -Double.infinity
-        (low...high).forEach { lag in
+        for lag in (low...high) {
             var score = 0.0
-            piece.indices.dropLast(lag).forEach { index in score += piece[index] * piece[index + lag] }
+            for index in piece.indices.dropLast(lag) { score += piece[index] * piece[index + lag] }
             if score > bestScore {
                 bestScore = score
                 best = lag

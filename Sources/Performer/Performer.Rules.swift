@@ -98,8 +98,8 @@ extension Performer.Rules {
                 level[index] += change.level
             }
         }
-        notes.indices.forEach { index in
-            guard let pitch = notes[index].pitch else { return }
+        for index in notes.indices {
+            guard let pitch = notes[index].pitch else { continue }
             level[index] += high * Double(pitch.semitones + 12 - 60) / 4
             if index + 1 < count {
                 let base = Self.contrasted(interval[index] * 1_000)
@@ -108,7 +108,7 @@ extension Performer.Rules {
             }
         }
         var onset = [notes[0].start.underlying]
-        notes.indices.dropFirst().forEach { index in onset.append(onset[index - 1] + interval[index - 1]) }
+        for index in notes.indices.dropFirst() { onset.append(onset[index - 1] + interval[index - 1]) }
         if ritard > 0, count > 1 {
             let end = onset[count - 1]
             let from = Swift.max(end - 1.3 * ritard, onset[0])
@@ -120,8 +120,8 @@ extension Performer.Rules {
                 length * (Double.math.pow(1 + a * x, 1 - 1 / q) - 1) / (a * (1 - 1 / q))
             }
             if length > 0 {
-                onset.indices.forEach { index in
-                    guard onset[index] > from else { return }
+                for index in onset.indices {
+                    guard onset[index] > from else { continue }
                     onset[index] = from + reached((onset[index] - from) / length)
                 }
                 let before = onset[count - 1] - onset[count - 2]

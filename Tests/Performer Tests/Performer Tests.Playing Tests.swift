@@ -29,7 +29,7 @@ extension `Performer Tests`.Playing {
         )
         var sounding = bass.sounding(heard: 2, every: Time.Duration.seconds(interval), using: &second)
         var stepped: [[Double]] = [[], []]
-        (0..<Int((0.1 / interval).rounded())).forEach { step in
+        for step in (0..<Int((0.1 / interval).rounded())) {
             player.play(&sounding, at: Time.Duration.seconds(Double(step) * interval))
             sounding.advance()
             stepped[0].append(sounding.heard[0])
