@@ -23,7 +23,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/file-cache", branch: "main"),
         .package(url: "https://github.com/rule-codes/nist-fips-180-4", branch: "main"),
         .package(url: "https://github.com/rule-codes/numeric", branch: "main"),
-        .package(url: "https://github.com/rule-codes/random", branch: "main"),
+        .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
         .package(url: "https://github.com/rule-codes/rate", branch: "main"),
         .package(url: "https://github.com/rule-codes/threefry", branch: "main"),
         .package(url: "https://github.com/rule-codes/pair", branch: "main"),
@@ -38,7 +38,7 @@ let package = Package(
                 .product(name: "Dependency", package: "dependency"),
                 .product(name: "Easing", package: "easing"),
                 .product(name: "Numeric", package: "numeric"),
-                .product(name: "Random", package: "random"),
+                .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
             ]
         ),
         .target(
@@ -68,7 +68,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Performer"),
                 .product(name: "Dependency", package: "dependency"),
-                .product(name: "Random", package: "random"),
+                .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
             ]
         ),
     ],

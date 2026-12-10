@@ -1,5 +1,5 @@
 import Performer
-import Random
+import Standard_Library_Extensions
 import Testing
 
 extension `Performer Tests` {
