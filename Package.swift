@@ -26,11 +26,13 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/random", branch: "main"),
         .package(url: "https://github.com/rule-codes/rate", branch: "main"),
         .package(url: "https://github.com/rule-codes/threefry", branch: "main"),
+        .package(url: "https://github.com/rule-codes/pair", branch: "main"),
     ],
     targets: [
         .target(
             name: "Performer",
             dependencies: [
+                .product(name: "Pair", package: "pair"),
                 .product(name: "Instrument", package: "instrument"),
                 .product(name: "Acoustics String", package: "acoustics"),
                 .product(name: "Dependency", package: "dependency"),
