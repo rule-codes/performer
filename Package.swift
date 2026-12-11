@@ -14,7 +14,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rule-codes/acoustics-room", branch: "main"),
         .package(url: "https://github.com/rule-codes/instrument", branch: "main"),
-        .package(url: "https://github.com/rule-codes/acoustics", branch: "main", traits: ["Contact"]),
+        .package(url: "https://github.com/rule-codes/acoustics", branch: "main", traits: ["String"]),
         .package(url: "https://github.com/rule-codes/signal", branch: "main"),
         .package(url: "https://github.com/rule-codes/dependency", branch: "main"),
         .package(url: "https://github.com/rule-codes/easing", branch: "main"),
