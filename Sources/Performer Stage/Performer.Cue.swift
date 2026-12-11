@@ -2,8 +2,6 @@
     public import Signal
 
     extension Performer {
-        /// An effect at an instant: how loud against the others of its kind, where across the stage from −1 on the left
-        /// to 1 on the right, and whether it is outdoors.
         public struct Cue<Effect> {
             public var effect: Effect
             public var time: Time.Duration.Value<Double>

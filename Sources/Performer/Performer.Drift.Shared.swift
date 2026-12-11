@@ -1,7 +1,6 @@
 public import Dependency
 
 extension Performer.Drift {
-    /// The drift all players read, through swift-dependency: none unless bound.
     public enum Shared: Dependency.Key {}
 }
 

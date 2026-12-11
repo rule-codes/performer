@@ -167,7 +167,6 @@ extension `Performer Tests`.Stop {
 }
 
 extension `Performer Tests`.Bassist {
-    /// The double bass reference note, played on `bass`: one stopped note at 0.1 s, every sample at 96 kHz.
     static func note(on bass: Instrument.Contrabass) -> [Double] {
         let interval = 1 / 96_000.0
         var generator = `Performer Tests`.Seeded(state: 7)
@@ -183,10 +182,6 @@ extension `Performer Tests`.Bassist {
         }
     }
 
-    /// The hands make no sound before the note that is heard against it: the loudest 5 ms before the note is at least
-    /// 30 dB under the note's first 100 ms. Both are measured on the change from sample to sample, which leaves out
-    /// the slow push of the drawn string on the bridge, below what is heard. Fingers that met the string at speed and
-    /// knocked it on the board sounded 27 dB under the note, from 0.035 s.
     @Test(arguments: [Instrument.Contrabass(), Instrument.Contrabass(ringing: .physical)])
     func `The note starts at its time`(bass: Instrument.Contrabass) {
         let samples = Self.note(on: bass)

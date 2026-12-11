@@ -1,6 +1,4 @@
 extension Performer {
-    /// A phrase: its notes are performed as one arch, slow to start, quickest past its first third, and slowing
-    /// and softening to its end.
     public struct Phrase<Content: Performer.Score>: Performer.Score {
         public var content: Content
 

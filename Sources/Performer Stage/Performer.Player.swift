@@ -3,7 +3,6 @@
     internal import Threefry
 
     extension Performer {
-        /// Who plays a part.
         public enum Player: Hashable, Sendable {
             case lutenist
             case bassist
@@ -14,7 +13,6 @@
     }
 
     extension Performer.Player {
-        /// How long a second of the player's part takes to compute, against the others'.
         var cost: Double {
             switch self {
             case .lutenist: 25
@@ -25,7 +23,6 @@
             }
         }
 
-        /// The passages the part is played in; each kettledrum is one of its own.
         func passages(_ notes: [Performer.Note], seconds: Double) -> [Performer.Passage] {
             guard self == .timpanist else { return Performer.Passage.cut(notes, seconds: seconds) }
             let pitches = notes.reduce(into: [Pitch]()) { found, note in
@@ -34,11 +31,8 @@
             return pitches.flatMap { pitch in Performer.Passage.cut(notes.filter { $0.pitch == pitch }, seconds: seconds) }
         }
 
-        /// Whether the player's two ears are random draws, not directions, so they are summed and sound alike all round.
         var round: Bool { self == .bassist || self == .cellist || self == .violinist }
 
-        /// The directions the player's ears hear, turned into the room: the lute's board faces the microphones, its
-        /// strings across the stage.
         var directivity: Acoustics.Room.Directivity {
             switch self {
             case .lutenist: .init(toward: Instrument.Lute.listener.map { Vector(x: -$0[2], y: -$0[0], z: 0) })
@@ -47,9 +41,6 @@
             }
         }
 
-        /// What the player's two ears hear of `passage`, in pascals at a metre, one value each `interval` seconds, the
-        /// strings stepped at half of it, ended early once its last note is let go and it is as good as silent. Each
-        /// passage draws from the same seed.
         func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) -> [[Double]] {
             var seed = Threefry.Generator(key: Threefry.Key(seed: 7))
             let lasting = Time.Duration.seconds(passage.length)

@@ -19,13 +19,11 @@ extension `Performer Tests`.Fiddler {
     }
 
     @Test func `A chord spreads over the strings, and a line stays on one`() {
-        // G3, D4 and B4 together on the violin: each on its own string.
         let chord = Performer.Violinist(
             [Self.note(0, 43, held: 1), Self.note(0, 50, held: 1), Self.note(0, 59, held: 1)],
             on: .init()
         )
         #expect(chord.strokes.filter { !$0.isEmpty }.count == 3)
-        // A4 B4 C5 D5 one after another: all on the A string.
         let line = Performer.Violinist(
             [
                 Self.note(0, 57, held: 0.3), Self.note(0.3, 59, held: 0.3), Self.note(0.6, 60, held: 0.3),
@@ -115,7 +113,6 @@ extension `Performer Tests`.Fiddler {
         }
         #expect(long.allSatisfy { abs($0.speed.underlying) * ($0.end - $0.start).underlying <= bow + 1e-9 })
         #expect(long.last?.into == false)
-        // Six slurred notes of 0.6 s each: more than one bow's worth, so the bow turns once or more on the way.
         let notes = (0..<6).map { index in
             let note = Self.note(0.6 * Double(index), 33 + index, held: 0.6).vibrato(0)
             return index > 0 ? note.slurred() : note
@@ -131,7 +128,6 @@ extension `Performer Tests`.Fiddler {
     }
 
     @Test func `Between joined notes on two strings the bow rolls over, already moving; a chord's notes hold`() {
-        // G4 on the D string, then B4 on the A string, with no rest between.
         let player = Performer.Violinist([Self.note(0.1, 55, held: 0.3), Self.note(0.4, 59, held: 0.3)], on: .init())
         let first = player.strokes[1][0]
         let second = player.strokes[2][0]
@@ -140,7 +136,6 @@ extension `Performer Tests`.Fiddler {
         #expect(first.speed.underlying * second.speed.underlying < 0)
         let finger = player.stops[2][0]
         #expect(finger.down == Performer.Violinist.landing || finger.down == Performer.Stop.pace.down)
-        // G3 held under a later D4: the lower note is not cut short.
         let chord = Performer.Violinist([Self.note(0.1, 43, held: 1), Self.note(0.4, 50, held: 0.5).vibrato(0)], on: .init())
         #expect(chord.strokes[0][0].end.underlying > 1)
         #expect(chord.strokes[0][0].ending == .stopped)
@@ -153,18 +148,15 @@ extension `Performer Tests`.Fiddler {
     }
 
     @Test func `A held note that shakes goes to a stopped string; a short one may take the open string`() {
-        // A4 is the violin's open A string.
         let held = Performer.Violinist([Self.note(0, 57, held: 1)], on: .init())
         #expect(held.strokes[1].count == 1 && held.stops[1].first?.kind == .pressed)
         let short = Performer.Violinist([Self.note(0, 57, held: 0.2)], on: .init())
         #expect(short.strokes[2].count == 1)
         let still = Performer.Violinist([Self.note(0, 57, held: 1).vibrato(0)], on: .init())
         #expect(still.strokes[2].count == 1)
-        // The open string's note is ended by a finger laid on it.
         #expect(still.stops[2].first?.kind == .ending)
     }
 
-    /// What a performance gives one direction, and the seconds of computing each second of it took.
     static func render<Fiddle: Instrument.Bowed>(
         _ player: Performer.Fiddler<Fiddle>,
         seconds: Double
@@ -185,7 +177,6 @@ extension `Performer Tests`.Fiddler {
         return (samples, spent / seconds)
     }
 
-    /// The pitch heard between `from` and `to` seconds, by autocorrelation, near `expected`.
     static func pitch(_ samples: [Double], from: Double, to: Double, near expected: Double) -> Double {
         let piece = Array(samples[Int(from / interval)..<Int(to / interval)])
         let low = Int(1 / (expected * 1.06) / interval)
@@ -228,7 +219,6 @@ extension `Performer Tests`.Fiddler {
 }
 
 extension `Performer Tests`.Fiddler {
-    /// A line of three notes on the violin's A string: A4, B4 and C5, each half a second.
     static func line(_ change: (Int, Performer.Note) -> Performer.Note = { $1 }) -> [Performer.Note] {
         [57, 59, 60].enumerated().map { index, semitones in
             change(index, Self.note(0.1 + 0.5 * Double(index), semitones, held: 0.5))
@@ -297,7 +287,6 @@ extension `Performer Tests`.Fiddler {
             }
             #expect(least < 0.02)
         }
-        // A4 and B4 half a second apart: the bow stops, rests and leaves the string, and comes down again.
         let apart = Performer.Violinist(
             [Self.note(0.1, 57, held: 0.3).vibrato(0), Self.note(0.9, 59, held: 0.3).vibrato(0)],
             on: .init()
@@ -309,7 +298,6 @@ extension `Performer Tests`.Fiddler {
 
     @Test func `A swelling note's bow grows to its crest at the middle and falls back, at the same share of the force`() {
         let swelled = Performer.Violinist([Self.note(0.1, 57, held: 1, strength: 0.3).swell(0.5)], on: .init())
-        // WHY: the arm's unrest moves the bow off these exact values, so it is taken away.
         var stroke = swelled.strokes.flatMap { $0 }[0]
         stroke.wander = nil
         guard let swell = stroke.swell else {

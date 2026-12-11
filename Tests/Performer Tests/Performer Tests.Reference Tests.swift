@@ -2,9 +2,6 @@ import Performer
 import Testing
 
 extension `Performer Tests` {
-    /// The reference renders: one double bass note (its body drawn with seed 7) and the first three seconds of a
-    /// held lute phrase on its computed body, at 96 kHz sampled to 48 kHz. They run in an optimized build only, as
-    /// their simulations are slow in a debug build.
     @Suite(.enabled(if: optimized)) struct Reference {}
 
     #if DEBUG
@@ -17,7 +14,6 @@ extension `Performer Tests` {
 extension `Performer Tests`.Reference {
     static let interval = 1 / 96_000.0
 
-    /// One double bass note: key 36, strength 0.79, from 0.1 s for 0.6 s, one second in all, every other sample.
     static func bass(_ bass: Instrument.Contrabass) -> [Float] {
         var generator = `Performer Tests`.Seeded(state: 7)
         var sounding = bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
@@ -35,7 +31,6 @@ extension `Performer Tests`.Reference {
         return out
     }
 
-    /// The default lute's body, computed once.
     static let resonance: Instrument.Resonance = {
         do throws(Instrument.Error) {
             return try Instrument.Lute().resonance()
@@ -44,8 +39,6 @@ extension `Performer Tests`.Reference {
         }
     }()
 
-    /// The first three seconds of the lute's held phrase, in stereo, every other sample, heard toward
-    /// `Instrument.Lute.listener`.
     static func lute(_ lute: Instrument.Lute, on resonance: Instrument.Resonance) -> [Float] {
         let played: [(at: Double, key: Double)] = [
             (0.221, 55), (0.700, 57), (1.031, 58), (1.231, 60), (1.381, 62), (1.501, 63),
@@ -76,7 +69,6 @@ extension `Performer Tests`.Reference {
         return out
     }
 
-    /// The two renders with the strings' physical losses in place of the fitted ring times.
     @Test func `With physical losses both references render, finite and sounding`() {
         let bass = Self.bass(Instrument.Contrabass(ringing: .physical))
         let lute = Self.lute(Instrument.Lute(ringing: .physical), on: Self.resonance)
@@ -86,10 +78,6 @@ extension `Performer Tests`.Reference {
         }
     }
 
-    /// The bass note's hand leaves 1.4 s after the note ends. Its finger, lying on the string, took its weight off as it
-    /// lifted and let the open string ring again about 20 dB under the note: an echo. Now nothing after the hand leaves
-    /// is more than 3 dB over the note's tail just before, measured on the change from sample to sample as `The note
-    /// starts at its time` measures it.
     @Test(arguments: [Instrument.Contrabass(), Instrument.Contrabass(ringing: .physical)])
     func `After the last note the hand leaves without a sound`(bass: Instrument.Contrabass) {
         var generator = `Performer Tests`.Seeded(state: 7)

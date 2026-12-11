@@ -7,10 +7,6 @@ extension `Performer Tests` {
 }
 
 extension `Performer Tests`.Playing {
-    /// The part rendered in one call is the same, sample for sample, as the same performance stepped by hand the way
-    /// the reference renders step it. Kept every second step it is low-passed first: a plucked bass note holds next
-    /// to nothing above half the kept rate, so it stays within a hundredth of its peak of the steps themselves, at
-    /// the same times.
     @Test func `A part heard in one call equals the same performance stepped by hand`() {
         let bass = Instrument.Contrabass()
         let interval = 1 / 96_000.0
@@ -39,7 +35,6 @@ extension `Performer Tests`.Playing {
         #expect(halved[0].count == 4_800)
         let peak = stepped[0].map(\.magnitude).max() ?? 0
         #expect(peak > 0)
-        // The last 64 kept values are left out: there the low-pass meets the silence after the performance.
         let apart = halved[0].indices.dropLast(64).map { (halved[0][$0] - stepped[0][2 * $0]).magnitude }.max() ?? 0
         #expect(apart < 0.01 * peak, "kept every second step: \(apart / peak) of the peak apart")
     }
@@ -81,7 +76,6 @@ extension `Performer Tests`.Timpanist {
         #expect(player.strokes[1].map(\.time) == [0.5])
     }
 
-    /// Nothing is heard before the stroke, the head rings after it, and a harder stroke is louder.
     @Test func `The drum is silent before its stroke and louder for a harder one`() {
         func loudest(_ strength: Double) -> (before: Double, after: Double) {
             var generator = `Performer Tests`.Seeded(state: 3)

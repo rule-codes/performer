@@ -8,7 +8,6 @@ extension `Performer Tests` {
 }
 
 extension `Performer Tests`.Rules {
-    /// A note `every` seconds apart for each pitch, all at strength 0.5, held to the next.
     static func run(_ semitones: [Int], every: Double) -> [Performer.Note] {
         semitones.indices.map { index in
             Performer.Note(
@@ -66,11 +65,9 @@ extension `Performer Tests`.Rules {
         sheet.phrases = [0..<11]
         let played = rules.perform(sheet, drift: .none)
         let intervals = zip(played.dropFirst(), played).map { ($0.start - $1.start).underlying }
-        // The first note is 0.1 K = 15% longer and 0.5 K = 0.75 dB softer; the note at 30% is as written.
         #expect(abs(intervals[0] / 0.7 - 1.15) < 1e-12)
         #expect(abs(Self.decibels(played[0].strength, over: 0.5) + 0.75) < 1e-9)
         #expect(abs(intervals[3] / 0.7 - 1) < 1e-12)
-        // From the turn the notes lengthen to 0.2 K = 30% at the end; the last note's level is left alone.
         #expect(zip(intervals.dropFirst(4), intervals.dropFirst(3)).allSatisfy { $0 > $1 })
         #expect(abs(played[10].held.underlying / 0.7 - 1.3) < 1e-12)
         #expect(played[10].strength == 0.5)
@@ -83,10 +80,8 @@ extension `Performer Tests`.Rules {
             drift: .none
         )
         let intervals = zip(played.dropFirst(), played).map { ($0.start - $1.start).underlying }
-        // Before the last 1.3 s, as written.
         #expect(intervals.prefix(5).allSatisfy { abs($0 - 0.25) < 1e-12 })
         #expect(zip(intervals.dropFirst(6), intervals.dropFirst(5)).allSatisfy { $0 > $1 })
-        // The span's length at v(x) = [1 + (w³ − 1)x]^(1/3), w = 1/4: ∫ dx / v = (1 − w²) / ((1 − w³)(2/3)).
         let w = 0.25
         let stretched = (played[11].start - played[11 - 5].start).underlying
         let span = 1.3
@@ -108,10 +103,8 @@ extension `Performer Tests`.Rules {
         let spread = (values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count)).squareRoot()
         #expect(abs(mean) < 1e-12)
         #expect(abs(spread - 0.015) < 1e-12)
-        // 1/f noise is close to its neighbour; white noise would not be.
         let lagged = zip(values.dropFirst(), values).reduce(0) { $0 + $1.0 * $1.1 } / Double(values.dropFirst().count)
         #expect(lagged / (spread * spread) > 0.5)
-        // Bound once, it moves both players' notes alike.
         let notes = Self.run([48, 50, 52, 53], every: 0.3)
         let (bass, lute) = Dependency.Scope.with {
             $0[Performer.Drift.Shared.self] = drift

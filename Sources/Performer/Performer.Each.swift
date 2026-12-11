@@ -1,5 +1,4 @@
 extension Performer {
-    /// Pieces of one kind, in order.
     public struct Each<Element: Performer.Score>: Performer.Score {
         public var elements: [Element]
 
