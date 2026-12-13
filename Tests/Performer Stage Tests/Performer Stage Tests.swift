@@ -58,6 +58,18 @@
             #expect(passages.map(\.course) == [2, 3])
         }
 
+        @Test func `each string of a fiddle plays alone over the whole phrase's plan, a note on a busy string moved lower`() {
+            let notes = [Self.note(Pitch(.e, octave: 4), at: 3, held: 3), Self.note(Pitch(.f, octave: 4), at: 5, held: 0.5)]
+            let passages = Performer.Player.violinist.passages(notes, seconds: 20)
+            #expect(passages.map(\.course) == [0, 1])
+            #expect(passages.map(\.notes.count) == [2, 2])
+            #expect(passages.map(\.from).first.map { $0 > 1.5 } == true)
+            #expect(passages.map(\.from).last == 0)
+            #expect(passages.map(\.start).first.map { $0 > 4 } == true)
+            let names = passages.map { Performer.Program<Double>.name($0, played: .violinist, interval: 1.0 / 48_000) }
+            #expect(Set(names).count == 2)
+        }
+
         @Test func `effects are heard where they stand, and the program is as long as asked`() throws {
             let program = Performer.Program(
                 parts: [],

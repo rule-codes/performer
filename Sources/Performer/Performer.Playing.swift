@@ -16,7 +16,8 @@ extension Performer.Playing {
         lasting duration: Time.Duration.Value<Double>,
         keeping keep: Cardinal = 1,
         settling: Time.Duration.Value<Double>? = nil,
-        under quiet: Double = 1e-10
+        under quiet: Double = 1e-10,
+        from start: Time.Duration.Value<Double> = Time.Duration.seconds(0)
     ) -> [[Double]] {
         var sounding = sounding
         let interval = sounding.body.interval.underlying
@@ -41,7 +42,7 @@ extension Performer.Playing {
         var step = 0
         while step < steps + half {
             if step < steps {
-                play(&sounding, at: Time.Duration.seconds(Double(step) * interval))
+                play(&sounding, at: Time.Duration.seconds(start.underlying + Double(step) * interval))
                 sounding.advance()
             }
             let heard = step < steps ? sounding.heard : [Double](repeating: 0, count: ears.count)

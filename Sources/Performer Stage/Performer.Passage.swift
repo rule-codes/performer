@@ -6,6 +6,7 @@
             var settle: Double
             var notes: [Performer.Note]
             var course: Int?
+            var from: Double = 0
         }
     }
 

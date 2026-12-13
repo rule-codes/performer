@@ -22,19 +22,7 @@ extension Performer {
             var stops = [[Stop]](repeating: [], count: open.count)
             var strokes = [[Stroke]](repeating: [], count: open.count)
             var held = [[(start: Double, end: Double, place: Double, cents: Double)]](repeating: [], count: open.count)
-            var ends = [Double](repeating: -.infinity, count: open.count)
-            var assigned: [(note: Note, string: Int)] = []
-            for note in notes.sorted(by: { $0.start < $1.start }) {
-                guard let pitch = note.pitch else { continue }
-                let start = note.start.underlying
-                let reaching = open.indices.filter { open[$0] <= pitch }.reversed()
-                let free = reaching.filter { ends[$0] <= start + Self.overlap.underlying }
-                let shaken = (note.vibrato ?? Self.vibrato.cents) != 0 && note.held >= Self.long
-                let stopped = free.first { !shaken || pitch.semitones.advanced(by: -(open[$0]).semitones) > 0 }
-                let string = stopped ?? free.first ?? reaching.first ?? 0
-                ends[string] = start + note.held.underlying
-                assigned.append((note, string))
-            }
+            let assigned = Self.strung(notes)
             func joins(_ one: Note, _ next: Note) -> Bool {
                 let gap = next.start.underlying - (one.start + one.held).underlying
                 return one.start < next.start && gap <= (next.slurred ? Self.slur : Self.legato).underlying
@@ -212,6 +200,37 @@ extension Performer {
 extension Performer.Fiddler: Performer.Playing {}
 
 extension Performer.Fiddler {
+    package static func strung(_ notes: [Performer.Note]) -> [(note: Performer.Note, string: Int)] {
+        let open = Fiddle.open
+        var ends = [Double](repeating: -.infinity, count: open.count)
+        var assigned: [(note: Performer.Note, string: Int)] = []
+        assigned.reserveCapacity(notes.count)
+        for note in notes.sorted(by: { $0.start < $1.start }) {
+            guard let pitch = note.pitch else { continue }
+            let start = note.start.underlying
+            let reaching = open.indices.filter { open[$0] <= pitch }.reversed()
+            let free = reaching.filter { ends[$0] <= start + overlap.underlying }
+            let shaken = (note.vibrato ?? vibrato.cents) != 0 && note.held >= long
+            let stopped = free.first { !shaken || pitch.semitones.advanced(by: -(open[$0]).semitones) > 0 }
+            let string = stopped ?? free.first ?? reaching.first ?? 0
+            ends[string] = start + note.held.underlying
+            assigned.append((note, string))
+        }
+        return assigned
+    }
+
+    package var touched: [[(start: Double, end: Double)]] {
+        zip(strokes, stops).map { strokes, stops in
+            let bowed = strokes.map { stroke in
+                ((stroke.start - (stroke.from == nil ? Performer.Stroke.landing : .zero)).underlying, stroke.gone.underlying)
+            }
+            let stopped = stops.map { stop in
+                ((stop.kind == .ending ? stop.release : stop.arrive).underlying, (stop.leave + stop.lift + Performer.Stop.pace.away).underlying)
+            }
+            return (bowed + stopped).sorted { $0.0 < $1.0 }.map { (start: $0.0, end: $0.1) }
+        }
+    }
+
     public static var speed: (slow: Double, fast: Double) { (0.2, 0.5) }
     public static func drawn(_ strength: Double) -> Double { speed.slow * Double.math.pow(speed.fast / speed.slow, strength) }
     public static var beta: (far: Double, near: Double) { (0.1, 1.0 / 12) }

@@ -132,6 +132,8 @@
                     var trial = Performer.Passage(start: 0, length: 0.03, settle: 0.03, notes: [note])
                     if part.player == .lutenist, let lute { trial.course = Performer.Lutenist.course(of: note, among: lute.lute.courses) }
                     if part.player == .bassist { trial.course = Performer.Bassist.course(of: note) }
+                    if part.player == .cellist { trial.course = Performer.Cellist.strung([note]).first?.string }
+                    if part.player == .violinist { trial.course = Performer.Violinist.strung([note]).first?.string }
                     trials[part.player] = Self.bytes(part.player.heard(trial, on: lute, interval: interval))
                 }
             }
@@ -184,7 +186,7 @@
 
     extension Performer.Program {
         static func name(_ passage: Performer.Passage, played player: Performer.Player, interval: Double) -> Swift.String {
-            "\(player) \(interval) \(passage.course.map { "course \($0) under \(Performer.Passage.faint) " } ?? "")\(passage.length) \(passage.settle) \(passage.notes)"
+            "\(player) \(interval) \(passage.course.map { "course \($0) under \(Performer.Passage.faint) " } ?? "")\(passage.from == 0 ? "" : "from \(passage.from) ")\(passage.length) \(passage.settle) \(passage.notes)"
         }
 
         static func bytes(_ ears: [[Double]]) -> [Byte] {

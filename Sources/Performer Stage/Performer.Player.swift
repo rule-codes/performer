@@ -31,6 +31,12 @@
             if self == .bassist {
                 return Self.alone(notes, seconds: seconds, courses: Instrument.Contrabass.open.count) { Performer.Bassist.course(of: $0) }
             }
+            if self == .cellist {
+                return Self.bowed(notes, seconds: seconds) { Performer.Cellist($0, on: Instrument.Cello()).touched }
+            }
+            if self == .violinist {
+                return Self.bowed(notes, seconds: seconds) { Performer.Violinist($0, on: Instrument.Violin()).touched }
+            }
             guard self == .timpanist else { return Performer.Passage.cut(notes, seconds: seconds) }
             let pitches = notes.reduce(into: [Pitch]()) { found, note in
                 if let pitch = note.pitch, !found.contains(pitch) { found.append(pitch) }
@@ -44,6 +50,37 @@
                     var passage = passage
                     passage.course = one
                     return passage
+                }
+            }
+        }
+
+        static func bowed(
+            _ notes: [Performer.Note],
+            seconds: Double,
+            touched: ([Performer.Note]) -> [[(start: Double, end: Double)]]
+        ) -> [Performer.Passage] {
+            Performer.Passage.cut(notes, seconds: seconds).flatMap { phrase in
+                touched(phrase.notes).enumerated().flatMap { string, spans in
+                    var windows: [(start: Double, end: Double)] = []
+                    windows.reserveCapacity(spans.count)
+                    for span in spans {
+                        if let last = windows.last, span.start <= last.end + Performer.Passage.quiet {
+                            windows[windows.endIndex - 1].end = Swift.max(last.end, span.end)
+                        } else {
+                            windows.append(span)
+                        }
+                    }
+                    return windows.compactMap { window -> Performer.Passage? in
+                        let from = Swift.max(window.start - Performer.Passage.lead, 0)
+                        guard from < phrase.length else { return nil }
+                        var passage = phrase
+                        passage.course = string
+                        passage.from = from
+                        passage.start = phrase.start + from
+                        passage.settle = window.end - from
+                        passage.length = Swift.min(passage.settle + Performer.Passage.ring, phrase.length - from)
+                        return passage
+                    }
                 }
             }
         }
@@ -93,11 +130,29 @@
 
             case .cellist:
                 let cello = Instrument.Cello()
-                return Performer.Cellist(passage.notes, on: cello).heard(on: cello.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2, settling: settling)
+                var sounding = cello.sounding(heard: 2, every: step, using: &seed)
+                if let course = passage.course { sounding.still = sounding.strings.indices.map { $0 != course } }
+                return Performer.Cellist(passage.notes, on: cello).heard(
+                    on: sounding,
+                    lasting: lasting,
+                    keeping: 2,
+                    settling: settling,
+                    under: passage.course == nil ? 1e-10 : Performer.Passage.faint,
+                    from: Time.Duration.seconds(passage.from)
+                )
 
             case .violinist:
                 let violin = Instrument.Violin()
-                return Performer.Violinist(passage.notes, on: violin).heard(on: violin.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2, settling: settling)
+                var sounding = violin.sounding(heard: 2, every: step, using: &seed)
+                if let course = passage.course { sounding.still = sounding.strings.indices.map { $0 != course } }
+                return Performer.Violinist(passage.notes, on: violin).heard(
+                    on: sounding,
+                    lasting: lasting,
+                    keeping: 2,
+                    settling: settling,
+                    under: passage.course == nil ? 1e-10 : Performer.Passage.faint,
+                    from: Time.Duration.seconds(passage.from)
+                )
             }
         }
     }
