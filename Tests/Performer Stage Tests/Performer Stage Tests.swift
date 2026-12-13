@@ -51,6 +51,13 @@
             #expect(Set(passages.map { Performer.Program<Double>.name($0, played: .lutenist, interval: 1.0 / 48_000) }).count == 2)
         }
 
+        @Test func `each string of a bass is cut on its own`() {
+            let notes = [Self.note(Pitch(.d, octave: 2), at: 0, held: 2), Self.note(Pitch(.g, octave: 2), at: 0.5), Self.note(Pitch(.d, octave: 2), at: 2, held: 2)]
+            let passages = Performer.Player.bassist.passages(notes, seconds: 20)
+            #expect(passages.map(\.notes.count) == [2, 1])
+            #expect(passages.map(\.course) == [2, 3])
+        }
+
         @Test func `effects are heard where they stand, and the program is as long as asked`() throws {
             let program = Performer.Program(
                 parts: [],

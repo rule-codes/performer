@@ -26,19 +26,26 @@
         func passages(_ notes: [Performer.Note], seconds: Double, on lute: Instrument.Lute? = nil) -> [Performer.Passage] {
             if self == .lutenist, let lute {
                 let courses = lute.courses
-                return courses.indices.flatMap { course in
-                    Performer.Passage.cut(notes.filter { Performer.Lutenist.course(of: $0, among: courses) == course }, seconds: seconds, alike: true).map { passage in
-                        var passage = passage
-                        passage.course = course
-                        return passage
-                    }
-                }
+                return Self.alone(notes, seconds: seconds, courses: courses.count) { Performer.Lutenist.course(of: $0, among: courses) }
+            }
+            if self == .bassist {
+                return Self.alone(notes, seconds: seconds, courses: Instrument.Contrabass.open.count) { Performer.Bassist.course(of: $0) }
             }
             guard self == .timpanist else { return Performer.Passage.cut(notes, seconds: seconds) }
             let pitches = notes.reduce(into: [Pitch]()) { found, note in
                 if let pitch = note.pitch, !found.contains(pitch) { found.append(pitch) }
             }
             return pitches.flatMap { pitch in Performer.Passage.cut(notes.filter { $0.pitch == pitch }, seconds: seconds) }
+        }
+
+        static func alone(_ notes: [Performer.Note], seconds: Double, courses: Int, of course: (Performer.Note) -> Int) -> [Performer.Passage] {
+            (0..<courses).flatMap { one in
+                Performer.Passage.cut(notes.filter { course($0) == one }, seconds: seconds, alike: true).map { passage in
+                    var passage = passage
+                    passage.course = one
+                    return passage
+                }
+            }
         }
 
         var round: Bool { self == .bassist || self == .cellist || self == .violinist }
@@ -71,7 +78,15 @@
 
             case .bassist:
                 let bass = Instrument.Contrabass()
-                return Performer.Bassist(passage.notes, on: bass).heard(on: bass.sounding(heard: 2, every: step, using: &seed), lasting: lasting, keeping: 2, settling: settling)
+                var sounding = bass.sounding(heard: 2, every: step, using: &seed)
+                if let course = passage.course { sounding.still = sounding.strings.indices.map { $0 != course } }
+                return Performer.Bassist(passage.notes, on: bass).heard(
+                    on: sounding,
+                    lasting: lasting,
+                    keeping: 2,
+                    settling: settling,
+                    under: passage.course == nil ? 1e-10 : Performer.Passage.faint
+                )
 
             case .timpanist:
                 return Performer.Timpanist(passage.notes).heard(lasting: lasting, every: Time.Duration.seconds(interval), using: &seed)

@@ -131,6 +131,7 @@
                     note.held = Time.Duration.seconds(0.02)
                     var trial = Performer.Passage(start: 0, length: 0.03, settle: 0.03, notes: [note])
                     if part.player == .lutenist, let lute { trial.course = Performer.Lutenist.course(of: note, among: lute.lute.courses) }
+                    if part.player == .bassist { trial.course = Performer.Bassist.course(of: note) }
                     trials[part.player] = Self.bytes(part.player.heard(trial, on: lute, interval: interval))
                 }
             }
