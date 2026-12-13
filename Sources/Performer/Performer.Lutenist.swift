@@ -16,12 +16,7 @@ extension Performer {
             let tuning = Dependency.Scope.current[Instrument.Tuning.self]
             var stops = [[Stop]](repeating: [], count: strings.count)
             var plucks = [[Pluck]](repeating: [], count: strings.count)
-            let played = notes.sorted { $0.start < $1.start }.map { note in
-                (
-                    note: note,
-                    course: note.pitch.map { pitch in courses.lastIndex { $0 <= pitch } ?? 0 } ?? courses.endIndex - 1
-                )
-            }
+            let played = notes.sorted { $0.start < $1.start }.map { note in (note: note, course: Self.course(of: note, among: courses)) }
             var ringing = Set<Int>()
             for (index, one) in played.enumerated() {
                 let note = one.note
@@ -84,6 +79,10 @@ extension Performer {
 }
 
 extension Performer.Lutenist {
+    package static func course(of note: Performer.Note, among courses: [Pitch]) -> Int {
+        note.pitch.map { pitch in courses.lastIndex { $0 <= pitch } ?? 0 } ?? courses.endIndex - 1
+    }
+
     public static let hand = Space.Physical.metres(0.10)
     public static let depth = Space.Physical.metres(0.0018)
     public static let apart = Time.Duration.seconds(0.0015)

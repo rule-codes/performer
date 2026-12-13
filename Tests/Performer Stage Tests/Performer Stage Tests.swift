@@ -39,6 +39,18 @@
             #expect(Performer.Player.timpanist.passages(notes, seconds: 5).map(\.notes.count) == [2, 1])
         }
 
+        @Test func `each course of a lute is cut on its own, and equal notes far apart make one passage to play`() {
+            let notes = [
+                Self.note(Pitch(.d, octave: 3), at: 1, held: 1),
+                Self.note(Pitch(.a, octave: 4), at: 1.2, held: 1),
+                Self.note(Pitch(.d, octave: 3), at: 9.7, held: 1),
+            ]
+            let passages = Performer.Player.lutenist.passages(notes, seconds: 30, on: Instrument.Lute())
+            #expect(passages.map(\.notes.count) == [1, 1, 1])
+            #expect(Set(passages.compactMap(\.course)).count == 2)
+            #expect(Set(passages.map { Performer.Program<Double>.name($0, played: .lutenist, interval: 1.0 / 48_000) }).count == 2)
+        }
+
         @Test func `effects are heard where they stand, and the program is as long as asked`() throws {
             let program = Performer.Program(
                 parts: [],

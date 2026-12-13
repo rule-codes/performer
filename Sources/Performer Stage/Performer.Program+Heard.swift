@@ -103,9 +103,24 @@
             }
 
             let passages = parts.enumerated().flatMap { place, part in
-                part.player.passages(part.notes, seconds: seconds).map { (place: place, passage: $0, cost: $0.length * part.player.cost) }
+                part.player.passages(part.notes, seconds: seconds, on: lute?.lute).map { (place: place, passage: $0, cost: $0.length * part.player.cost) }
             }
-            let jobs = passages.sorted { $0.cost > $1.cost }.map { Job.passage($0.place, $0.passage) } + cues.indices.map { Job.effect($0) }
+            var alike: [Swift.String: Int] = [:]
+            var first: [(place: Int, passage: Performer.Passage, cost: Double)] = []
+            var laid: [(place: Int, passage: Performer.Passage, job: Int)] = []
+            first.reserveCapacity(passages.count)
+            laid.reserveCapacity(passages.count)
+            for one in passages.sorted(by: { $0.cost > $1.cost }) {
+                let name = Self.name(one.passage, played: parts[one.place].player, interval: interval)
+                if let job = alike[name] {
+                    laid.append((one.place, one.passage, job))
+                } else {
+                    alike[name] = first.count
+                    laid.append((one.place, one.passage, first.count))
+                    first.append(one)
+                }
+            }
+            let jobs = first.map { Job.passage($0.place, $0.passage) } + cues.indices.map { Job.effect($0) }
 
             var trials: [Performer.Player: [Byte]] = [:]
             if store != nil {
@@ -114,7 +129,8 @@
                     var note = first
                     note.start = Time.Duration.seconds(0.005)
                     note.held = Time.Duration.seconds(0.02)
-                    let trial = Performer.Passage(start: 0, length: 0.03, settle: 0.03, notes: [note])
+                    var trial = Performer.Passage(start: 0, length: 0.03, settle: 0.03, notes: [note])
+                    if part.player == .lutenist, let lute { trial.course = Performer.Lutenist.course(of: note, among: lute.lute.courses) }
                     trials[part.player] = Self.bytes(part.player.heard(trial, on: lute, interval: interval))
                 }
             }
@@ -128,7 +144,7 @@
                     var key: File.Cache.Key?
                     if store != nil, let trial = trials[player] {
                         var hasher = NIST.FIPS.`180`.`4`.SHA256.Hasher()
-                        hasher.update([Byte](utf8: "\(player) \(interval) \(passage.length) \(passage.settle) \(passage.notes)"))
+                        hasher.update([Byte](utf8: Self.name(passage, played: player, interval: interval)))
                         hasher.update(trial)
                         key = File.Cache.Key(digest: hasher.finalize())
                     }
@@ -150,12 +166,13 @@
 
             var heard = [[[Double]]](repeating: [[Double]](repeating: [Double](repeating: 0, count: count), count: 2), count: parts.count)
             var effects = [[Double]](repeating: [], count: cues.count)
+            for one in laid {
+                guard let ears = done.withLock({ $0[one.job] }) else { continue }
+                one.passage.lay(ears, on: &heard[one.place], hertz: 48_000)
+            }
             for (index, job) in jobs.enumerated() {
-                guard let ears = done.withLock({ $0[index] }) else { continue }
-                switch job {
-                case .passage(let place, let passage): passage.lay(ears, on: &heard[place], hertz: 48_000)
-                case .effect(let place): effects[place] = ears.first ?? []
-                }
+                guard case .effect(let place) = job, let ears = done.withLock({ $0[index] }) else { continue }
+                effects[place] = ears.first ?? []
             }
             for (place, part) in parts.enumerated() where part.player.round {
                 heard[place] = [zip(heard[place][0], heard[place][1]).map { $0 + $1 }]
@@ -165,6 +182,10 @@
     }
 
     extension Performer.Program {
+        static func name(_ passage: Performer.Passage, played player: Performer.Player, interval: Double) -> Swift.String {
+            "\(player) \(interval) \(passage.course.map { "course \($0) under \(Performer.Passage.faint) " } ?? "")\(passage.length) \(passage.settle) \(passage.notes)"
+        }
+
         static func bytes(_ ears: [[Double]]) -> [Byte] {
             var bytes: [Byte] = []
             bytes.reserveCapacity(8 + ears.reduce(0) { $0 + 8 + 8 * $1.count })

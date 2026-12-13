@@ -23,7 +23,17 @@
             }
         }
 
-        func passages(_ notes: [Performer.Note], seconds: Double) -> [Performer.Passage] {
+        func passages(_ notes: [Performer.Note], seconds: Double, on lute: Instrument.Lute? = nil) -> [Performer.Passage] {
+            if self == .lutenist, let lute {
+                let courses = lute.courses
+                return courses.indices.flatMap { course in
+                    Performer.Passage.cut(notes.filter { Performer.Lutenist.course(of: $0, among: courses) == course }, seconds: seconds, alike: true).map { passage in
+                        var passage = passage
+                        passage.course = course
+                        return passage
+                    }
+                }
+            }
             guard self == .timpanist else { return Performer.Passage.cut(notes, seconds: seconds) }
             let pitches = notes.reduce(into: [Pitch]()) { found, note in
                 if let pitch = note.pitch, !found.contains(pitch) { found.append(pitch) }
@@ -49,7 +59,15 @@
             switch self {
             case .lutenist:
                 guard let (lute, body) = lute else { return [] }
-                return Performer.Lutenist(passage.notes, on: lute).heard(on: lute.sounding(on: body, every: step), lasting: lasting, keeping: 2, settling: settling)
+                var sounding = lute.sounding(on: body, every: step)
+                if let course = passage.course { sounding.still = lute.strung.map { $0.course != course } }
+                return Performer.Lutenist(passage.notes, on: lute).heard(
+                    on: sounding,
+                    lasting: lasting,
+                    keeping: 2,
+                    settling: settling,
+                    under: passage.course == nil ? 1e-10 : Performer.Passage.faint
+                )
 
             case .bassist:
                 let bass = Instrument.Contrabass()

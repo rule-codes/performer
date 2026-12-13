@@ -15,7 +15,8 @@ extension Performer.Playing {
         on sounding: Acoustics.String.Bridge,
         lasting duration: Time.Duration.Value<Double>,
         keeping keep: Cardinal = 1,
-        settling: Time.Duration.Value<Double>? = nil
+        settling: Time.Duration.Value<Double>? = nil,
+        under quiet: Double = 1e-10
     ) -> [[Double]] {
         var sounding = sounding
         let interval = sounding.body.interval.underlying
@@ -50,7 +51,7 @@ extension Performer.Playing {
             if let settling, step < steps, step % look == 0 {
                 let energy = sounding.energy.underlying
                 most = Swift.max(most, energy)
-                if Double(step) * interval > settling.underlying, energy < 1e-10 * most {
+                if Double(step) * interval > settling.underlying, energy < quiet * most {
                     let kept = (step + keep - 1) / keep
                     return ears.map { Swift.Array($0.prefix(kept)) }
                 }
