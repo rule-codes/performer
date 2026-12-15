@@ -4,7 +4,7 @@
     internal import Dispatch
     internal import FIPS_180_4
     public import File_Cache
-    internal import Lock
+    internal import Synchronization
     public import Rate
     public import Signal
     internal import Threefry
@@ -138,7 +138,9 @@
                 }
             }
 
-            let done = Lock<[Int: [[Double]]]>([:])
+            // swift-linter:disable:next lock without reason
+            // REASON: DispatchQueue.concurrentPerform workers each write one job's sound from their own thread; no await inside.
+            let done = Mutex<[Int: [[Double]]]>([:])
             DispatchQueue.concurrentPerform(iterations: jobs.count) { [parts, cues, lute, trials] index in
                 let heard: [[Double]]
                 switch jobs[index] {

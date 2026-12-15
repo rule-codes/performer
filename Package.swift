@@ -18,7 +18,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/signal", branch: "main"),
         .package(url: "https://github.com/rule-codes/dependency", branch: "main"),
         .package(url: "https://github.com/rule-codes/easing", branch: "main"),
-        .package(url: "https://github.com/rule-codes/lock", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-cache", branch: "main"),
         .package(url: "https://github.com/rule-codes/nist-fips-180-4", branch: "main"),
@@ -46,7 +45,6 @@ let package = Package(
             dependencies: [
                 .target(name: "Performer"),
                 .product(name: "Acoustics Room", package: "acoustics-room"),
-                .product(name: "Lock", package: "lock"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "File Cache", package: "file-cache"),
                 .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
