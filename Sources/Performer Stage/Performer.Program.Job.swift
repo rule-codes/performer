@@ -142,8 +142,8 @@
                 }
             }
 
-            // swift-linter:disable:next lock without reason
-            // REASON: DispatchQueue.concurrentPerform workers each write one job's sound from their own thread; no await inside.
+            // SAFETY: DispatchQueue.concurrentPerform workers each write one job's sound from their own thread; no await inside.
+            // SAFETY: the same workers record the first failure from their own threads; no await inside, so a lock fits.
             let done = Mutex<[Int: [[Double]]]>([:])
             let failure = Mutex<Instrument.Error?>(nil)
             DispatchQueue.concurrentPerform(iterations: jobs.count) { [parts, cues, lute, trials] index in
