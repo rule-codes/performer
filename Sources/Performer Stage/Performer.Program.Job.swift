@@ -134,13 +134,18 @@
                     if part.player == .bassist { trial.course = Performer.Bassist.course(of: note) }
                     if part.player == .cellist { trial.course = Performer.Cellist.strung([note]).first?.string }
                     if part.player == .violinist { trial.course = Performer.Violinist.strung([note]).first?.string }
-                    trials[part.player] = Self.bytes(part.player.heard(trial, on: lute, interval: interval))
+                    do throws(Instrument.Error) {
+                        trials[part.player] = Self.bytes(try part.player.heard(trial, on: lute, interval: interval))
+                    } catch {
+                        throw .instrument(error)
+                    }
                 }
             }
 
             // swift-linter:disable:next lock without reason
             // REASON: DispatchQueue.concurrentPerform workers each write one job's sound from their own thread; no await inside.
             let done = Mutex<[Int: [[Double]]]>([:])
+            let failure = Mutex<Instrument.Error?>(nil)
             DispatchQueue.concurrentPerform(iterations: jobs.count) { [parts, cues, lute, trials] index in
                 let heard: [[Double]]
                 switch jobs[index] {
@@ -156,7 +161,12 @@
                     if let store, let key, let kept = store.bytes(for: key).flatMap(Self.ears) {
                         heard = kept
                     } else {
-                        heard = player.heard(passage, on: lute, interval: interval)
+                        do throws(Instrument.Error) {
+                            heard = try player.heard(passage, on: lute, interval: interval)
+                        } catch {
+                            failure.withLock { $0 = $0 ?? error }
+                            return
+                        }
                         if let store, let key {
                             do throws(File.Cache.Error) {
                                 try store.keep(Self.bytes(heard), for: key)
@@ -168,6 +178,8 @@
                 }
                 done.withLock { $0[index] = heard }
             }
+
+            if let error = failure.withLock({ $0 }) { throw .instrument(error) }
 
             var heard = [[[Double]]](repeating: [[Double]](repeating: [Double](repeating: 0, count: count), count: 2), count: parts.count)
             var effects = [[Double]](repeating: [], count: cues.count)

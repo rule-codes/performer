@@ -95,7 +95,7 @@
             }
         }
 
-        func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) -> [[Double]] {
+        func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Instrument.Error) -> [[Double]] {
             var seed = Threefry.Generator(key: Threefry.Key(seed: 7))
             let lasting = Time.Duration.seconds(passage.length)
             let step = Time.Duration.seconds(interval / 2)
@@ -103,7 +103,7 @@
             switch self {
             case .lutenist:
                 guard let (lute, body) = lute else { return [] }
-                var sounding = lute.sounding(on: body, every: step)
+                var sounding = try lute.sounding(on: body, every: step)
                 if let course = passage.course { sounding.still = lute.strung.map { $0.course != course } }
                 return Performer.Lutenist(passage.notes, on: lute).heard(
                     on: sounding,

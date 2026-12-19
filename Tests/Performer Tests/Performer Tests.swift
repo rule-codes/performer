@@ -288,9 +288,9 @@ extension `Performer Tests` {
 }
 
 extension `Performer Tests`.Lutenist {
-    @Test func `A note goes to the highest course that reaches it, and both strings of that course are plucked`() {
+    @Test func `A note goes to the highest course that reaches it, and both strings of that course are plucked`() throws(Instrument.Error) {
         let lute = Instrument.Lute()
-        var sounding = lute.sounding(
+        var sounding = try lute.sounding(
             on: `Performer Tests`.Reference.resonance,
             heard: [Vector(x: 0, y: 0, z: 1)],
             every: 1 / 96_000.0
@@ -316,7 +316,7 @@ extension `Performer Tests`.Lutenist {
         #expect(plucked(at: 1.5).isEmpty)
     }
 
-    @Test func `A note rings until the next on its course is plucked, whose finger comes down as it is`() {
+    @Test func `A note rings until the next on its course is plucked, whose finger comes down as it is`() throws(Instrument.Error) {
         let lute = Instrument.Lute()
         let player = Performer.Lutenist(
             [
@@ -333,7 +333,7 @@ extension `Performer Tests`.Lutenist {
             #expect(stops[1].arrive == 1.15 - Performer.Stop.pace.onto && stops[1].down == Performer.Stop.pace.onto)
             #expect(stops[1].lift > .zero)
         }
-        var sounding = lute.sounding(
+        var sounding = try lute.sounding(
             on: `Performer Tests`.Reference.resonance,
             heard: [Vector(x: 0, y: 0, z: 1)],
             every: 1 / 96_000.0

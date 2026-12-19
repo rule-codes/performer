@@ -39,7 +39,7 @@ extension `Performer Tests`.Reference {
         }
     }()
 
-    static func lute(_ lute: Instrument.Lute, on resonance: Instrument.Resonance) -> [Float] {
+    static func lute(_ lute: Instrument.Lute, on resonance: Instrument.Resonance) throws(Instrument.Error) -> [Float] {
         let played: [(at: Double, key: Double)] = [
             (0.221, 55), (0.700, 57), (1.031, 58), (1.231, 60), (1.381, 62), (1.501, 63),
             (1.641, 65), (1.761, 67), (1.916, 69), (2.061, 70), (2.321, 53), (2.411, 60),
@@ -54,7 +54,7 @@ extension `Performer Tests`.Reference {
                 held: Time.Duration.seconds(max(next - start, 0.3) + 0.6)
             )
         }
-        var sounding = lute.sounding(on: resonance, every: Time.Duration.seconds(Self.interval))
+        var sounding = try lute.sounding(on: resonance, every: Time.Duration.seconds(Self.interval))
         let player = Performer.Lutenist(notes, on: lute)
         let total = Int(3.0 / Self.interval)
         var out = [Float](repeating: 0, count: (total / 2 + 1) * 2)
@@ -69,9 +69,9 @@ extension `Performer Tests`.Reference {
         return out
     }
 
-    @Test func `With physical losses both references render, finite and sounding`() {
+    @Test func `With physical losses both references render, finite and sounding`() throws(Instrument.Error) {
         let bass = Self.bass(Instrument.Contrabass(ringing: .physical))
-        let lute = Self.lute(Instrument.Lute(ringing: .physical), on: Self.resonance)
+        let lute = try Self.lute(Instrument.Lute(ringing: .physical), on: Self.resonance)
         for samples in [bass, lute] {
             #expect(samples.allSatisfy { $0.isFinite })
             #expect(samples.contains { $0 != 0 })
