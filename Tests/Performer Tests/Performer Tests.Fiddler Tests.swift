@@ -1,5 +1,7 @@
 import Foundation
 import Performer
+import Rational
+import Signal
 import Testing
 
 extension `Performer Tests` {
@@ -177,21 +179,16 @@ extension `Performer Tests`.Fiddler {
         return (samples, spent / seconds)
     }
 
-    static func pitch(_ samples: [Double], from: Double, to: Double, near expected: Double) -> Double {
+    static func cents(_ samples: [Double], from: Double, to: Double, near expected: Double) -> Double? {
         let piece = Array(samples[Int(from / interval)..<Int(to / interval)])
-        let low = Int(1 / (expected * 1.06) / interval)
-        let high = Int(1 / (expected / 1.06) / interval)
-        var best = low
-        var bestScore = -Double.infinity
-        for lag in (low...high) {
-            var score = 0.0
-            for index in piece.indices.dropLast(lag) { score += piece[index] * piece[index + lag] }
-            if score > bestScore {
-                bestScore = score
-                best = lag
-            }
+        do {
+            let signal = try Signal(rate: Rate(Integer(96_000)), channels: [piece])
+            let end = try Rational(numerator: Integer(piece.count), denominator: 96_000)
+            let hop = try Rational(numerator: Integer(5), denominator: 1000)
+            return try signal.intonation(of: expected, from: Rational(Integer(0)), to: end, every: hop).median
+        } catch {
+            return nil
         }
-        return 1 / (Double(best) * interval)
     }
 
     @Test(.enabled(if: `Performer Tests`.optimized))
@@ -204,8 +201,8 @@ extension `Performer Tests`.Fiddler {
         print("violin cost \(played.cost) s per s; peak \(played.samples.map(\.magnitude).max() ?? 0)")
         #expect(played.samples.allSatisfy { $0.isFinite })
         let c5 = Pitch(semitones: 60).frequency(in: .standard).underlying
-        let heard = Self.pitch(played.samples, from: 1.1, to: 1.6, near: c5)
-        #expect(abs(1_200 * log2(heard / c5)) < 25, "C5 heard at \(heard) Hz")
+        let cents = Self.cents(played.samples, from: 1.1, to: 1.6, near: c5)
+        #expect(cents.map { abs($0) < 25 } == true, "C5 heard \(cents.map { "\($0)" } ?? "nowhere") cents off")
     }
 
     @Test(.enabled(if: `Performer Tests`.optimized))
@@ -335,7 +332,7 @@ extension `Performer Tests`.Fiddler {
         let played = Self.render(Performer.Violinist(notes, on: .init()), seconds: 2)
         #expect(played.samples.allSatisfy { $0.isFinite })
         let c5 = Pitch(semitones: 60).frequency(in: .standard).underlying
-        let heard = Self.pitch(played.samples, from: 1.25, to: 1.85, near: c5)
-        #expect(abs(1_200 * log2(heard / c5)) < 25, "C5 heard at \(heard) Hz")
+        let cents = Self.cents(played.samples, from: 1.25, to: 1.85, near: c5)
+        #expect(cents.map { abs($0) < 25 } == true, "C5 heard \(cents.map { "\($0)" } ?? "nowhere") cents off")
     }
 }

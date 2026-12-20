@@ -1,5 +1,7 @@
 import Foundation
 import Performer
+import Rational
+import Signal
 import Testing
 
 enum `Performer Tests` {}
@@ -197,7 +199,7 @@ extension `Performer Tests`.Bassist {
     }
 
     @Test
-    func `A stopped note lets go within a few thousandths of a second of its time, and dies when its length is up`() {
+    func `A stopped note lets go within a few thousandths of a second of its time, and dies when its length is up`() throws {
         let interval = 1 / 96_000.0
         let bass = Instrument.Contrabass()
         var generator = `Performer Tests`.Seeded(state: 7)
@@ -209,8 +211,7 @@ extension `Performer Tests`.Bassist {
         let point = Int((bass.length - Performer.Bassist.hand) / sounding.strings[3].spacing)
         var pulled = 0.0
         var freed = -1.0
-        var ringing = 0.0
-        var after = 0.0
+        var heard: [Double] = []
         for step in (0..<Int(0.42 / interval)) {
             let time = Double(step) * interval
             player.play(&sounding, at: Time.Duration.seconds(time))
@@ -218,13 +219,17 @@ extension `Performer Tests`.Bassist {
             let across = sounding.strings[3].shape[point].across.underlying
             if time < 0.12 { pulled = max(pulled, across) }
             if freed < 0, time > 0.1, across < pulled / 2 { freed = time }
-            if time > 0.14, time < 0.22 { ringing = max(ringing, abs(sounding.heard[0])) }
-            if time > 0.36 { after = max(after, abs(sounding.heard[0])) }
+            heard.append(sounding.heard[0])
         }
         #expect(pulled > 0.001)
         #expect(freed > 0.12 && freed < 0.13)
-        #expect(ringing > 0)
-        #expect(after < ringing / 4)
+        let signal = try Signal(rate: Rate(Integer(96_000)), channels: [heard])
+        let ending = signal.ending(
+            at: try Rational(numerator: Integer(24), denominator: 100),
+            after: try Rational(numerator: Integer(12), denominator: 100),
+            held: try Rational(numerator: Integer(14), denominator: 100)..<Rational(numerator: Integer(22), denominator: 100)
+        )
+        #expect(ending.map { $0.value < -12 } == true, "\(ending.map { "\($0.value) dB" } ?? "no level") against the held note, 0.12 s after its end")
     }
 
     @Test func `Notes go to the highest string that reaches them, and a thump to the top string`() {

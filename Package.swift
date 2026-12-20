@@ -26,6 +26,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/rate", branch: "main"),
         .package(url: "https://github.com/rule-codes/threefry", branch: "main"),
         .package(url: "https://github.com/rule-codes/pair", branch: "main"),
+        .package(url: "https://github.com/rule-codes/rational", branch: "main"),
     ],
     targets: [
         .target(
@@ -66,6 +67,8 @@ let package = Package(
             dependencies: [
                 .target(name: "Performer"),
                 .product(name: "Dependency", package: "dependency"),
+                .product(name: "Rational", package: "rational"),
+                .product(name: "Signal", package: "signal"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
             ]
         ),
