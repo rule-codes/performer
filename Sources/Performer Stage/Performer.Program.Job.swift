@@ -2,7 +2,7 @@
     internal import Acoustics_Room
     public import Byte
     internal import Dispatch
-    internal import FIPS_180_4
+    internal import NIST_FIPS_180_4
     public import File_Cache
     internal import Synchronization
     public import Rate

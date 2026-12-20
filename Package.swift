@@ -45,13 +45,13 @@ let package = Package(
             name: "Performer Stage",
             dependencies: [
                 .target(name: "Performer"),
-                .product(name: "Acoustics Room", package: "acoustics-room"),
-                .product(name: "Byte", package: "byte"),
-                .product(name: "File Cache", package: "file-cache"),
-                .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
-                .product(name: "Rate", package: "rate"),
-                .product(name: "Signal", package: "signal"),
-                .product(name: "Threefry", package: "threefry"),
+                .product(name: "Acoustics Room", package: "acoustics-room", condition: .when(traits: ["Stage"])),
+                .product(name: "Byte", package: "byte", condition: .when(traits: ["Stage"])),
+                .product(name: "File Cache", package: "file-cache", condition: .when(traits: ["Stage"])),
+                .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4", condition: .when(traits: ["Stage"])),
+                .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
+                .product(name: "Signal", package: "signal", condition: .when(traits: ["Stage"])),
+                .product(name: "Threefry", package: "threefry", condition: .when(traits: ["Stage"])),
             ]
         ),
         .testTarget(
