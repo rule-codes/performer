@@ -208,7 +208,9 @@ extension Performer.Fiddler {
         for note in notes.sorted(by: { $0.start < $1.start }) {
             guard let pitch = note.pitch else { continue }
             let start = note.start.underlying
-            let reaching = open.indices.filter { open[$0] <= pitch }.reversed()
+            var reaching: [Int] = []
+            reaching.reserveCapacity(open.count)
+            for string in open.indices.reversed() where open[string] <= pitch { reaching.append(string) }
             let free = reaching.filter { ends[$0] <= start + overlap.underlying }
             let shaken = (note.vibrato ?? vibrato.cents) != 0 && note.held >= long
             let stopped = free.first { !shaken || pitch.semitones.advanced(by: -(open[$0]).semitones) > 0 }

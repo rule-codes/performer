@@ -38,15 +38,20 @@
                 return Self.bowed(notes, seconds: seconds) { Performer.Violinist($0, on: Instrument.Violin()).touched }
             }
             guard self == .timpanist else { return Performer.Passage.cut(notes, seconds: seconds) }
-            let pitches = notes.reduce(into: [Pitch]()) { found, note in
-                if let pitch = note.pitch, !found.contains(pitch) { found.append(pitch) }
+            var pitches: [Pitch] = []
+            var sounding: [Pitch: [Performer.Note]] = [:]
+            for note in notes {
+                guard let pitch = note.pitch else { continue }
+                if sounding[pitch] == nil { pitches.append(pitch) }
+                sounding[pitch, default: []].append(note)
             }
-            return pitches.flatMap { pitch in Performer.Passage.cut(notes.filter { $0.pitch == pitch }, seconds: seconds) }
+            return pitches.flatMap { pitch in Performer.Passage.cut(sounding[pitch] ?? [], seconds: seconds) }
         }
 
         static func alone(_ notes: [Performer.Note], seconds: Double, courses: Int, of course: (Performer.Note) -> Int) -> [Performer.Passage] {
-            (0..<courses).flatMap { one in
-                Performer.Passage.cut(notes.filter { course($0) == one }, seconds: seconds, alike: true).map { passage in
+            let byCourse = Dictionary(grouping: notes, by: course)
+            return (0..<courses).flatMap { one in
+                Performer.Passage.cut(byCourse[one] ?? [], seconds: seconds, alike: true).map { passage in
                     var passage = passage
                     passage.course = one
                     return passage
