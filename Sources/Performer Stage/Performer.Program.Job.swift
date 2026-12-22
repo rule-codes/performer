@@ -250,8 +250,7 @@
     }
 
     extension Performer {
-        public static var passages: File.Cache? {
-            File.Cache.directory("Performer/Passages").map { File.Cache($0, limit: .bytes(2_000_000_000)) }
-        }
+        public static let passages: File.Cache? = File.Cache.directory("Performer/Passages")
+            .map { File.Cache($0, limit: .bytes(2_000_000_000)) }
     }
 #endif
