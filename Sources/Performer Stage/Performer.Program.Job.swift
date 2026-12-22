@@ -153,7 +153,7 @@
                     let player = parts[place].player
                     var key: File.Cache.Key?
                     if store != nil, let trial = trials[player] {
-                        var hasher = NIST.FIPS.`180`.`4`.SHA256.Hasher()
+                        var hasher = NIST.FIPS.`180-4`.SHA256.Hasher()
                         hasher.update([Byte](utf8: Self.name(passage, played: player, interval: interval)))
                         hasher.update(trial)
                         key = File.Cache.Key(digest: hasher.finalize())
