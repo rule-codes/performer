@@ -1,18 +1,20 @@
-internal import Dependency
-
 extension Performer {
     public struct Bassist: Sendable {
         public let bass: Instrument.Contrabass
         public let hands: Hands
 
-        public init(_ score: some Performer.Score, on bass: Instrument.Contrabass = .init(), rules: Rules = .init()) {
-            self.init(rules.perform(score), on: bass)
+        public init(
+            _ score: some Performer.Score,
+            on bass: Instrument.Contrabass = .init(),
+            tuned tuning: Pitch.Tuning = .standard,
+            rules: Rules = .init()
+        ) {
+            self.init(rules.perform(score), on: bass, tuned: tuning)
         }
 
-        public init(_ notes: [Note], on bass: Instrument.Contrabass = .init()) {
+        public init(_ notes: [Note], on bass: Instrument.Contrabass = .init(), tuned tuning: Pitch.Tuning = .standard) {
             self.bass = bass
             let open = Instrument.Contrabass.open
-            let tuning = Dependency.Scope.current[Instrument.Tuning.self]
             var stops = [[Stop]](repeating: [], count: open.count)
             var plucks = [[Pluck]](repeating: [], count: open.count)
             let strung = notes.sorted { $0.start < $1.start }.map { note in (note: note, string: Self.course(of: note)) }
