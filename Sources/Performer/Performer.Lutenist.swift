@@ -18,7 +18,8 @@ extension Performer {
             var plucks = [[Pluck]](repeating: [], count: strings.count)
             let played = notes.sorted { $0.start < $1.start }.map { note in (note: note, course: Self.course(of: note, among: courses)) }
             var ringing = Set<Int>()
-            let stringsOfCourse = Dictionary(grouping: strings.indices) { strings[$0].course }
+            var stringsOfCourse = [[Int]](repeating: [], count: courses.count)
+            for string in strings.indices { stringsOfCourse[strings[string].course].append(string) }
             for (index, one) in played.enumerated() {
                 let note = one.note
                 let next = played.dropFirst(index + 1).first { $0.course == one.course }?.note.start
@@ -42,7 +43,7 @@ extension Performer {
                             / (lute.length.underlying - place.underlying)
                         : 0
                 )
-                for (order, string) in (stringsOfCourse[one.course] ?? []).enumerated() {
+                for (order, string) in stringsOfCourse[one.course].enumerated() {
                     if kind != .ending || ending.lift > .zero {
                         stops[string].append(
                             Stop(
@@ -97,3 +98,6 @@ extension Performer.Lutenist {
         hands.play(&sounding, at: time)
     }
 }
+
+extension Performer.Lutenist: Swift.Equatable {}
+extension Performer.Lutenist: Swift.Hashable {}

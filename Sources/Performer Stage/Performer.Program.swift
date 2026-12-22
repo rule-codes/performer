@@ -30,3 +30,6 @@
         }
     }
 #endif
+
+extension Performer.Program: Swift.Equatable where Effect: Swift.Equatable {}
+extension Performer.Program: Swift.Hashable where Effect: Swift.Hashable {}

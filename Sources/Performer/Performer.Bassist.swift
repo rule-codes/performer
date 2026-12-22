@@ -92,3 +92,6 @@ extension Performer.Bassist {
         hands.play(&sounding, at: time)
     }
 }
+
+extension Performer.Bassist: Swift.Equatable {}
+extension Performer.Bassist: Swift.Hashable {}

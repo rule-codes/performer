@@ -149,3 +149,6 @@ extension Performer.Stop {
         return finger
     }
 }
+
+extension Performer.Stop: Swift.Equatable {}
+extension Performer.Stop: Swift.Hashable {}

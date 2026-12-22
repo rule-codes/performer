@@ -38,14 +38,18 @@
                 return Self.bowed(notes, seconds: seconds) { Performer.Violinist($0, on: Instrument.Violin()).touched }
             }
             guard self == .timpanist else { return Performer.Passage.cut(notes, seconds: seconds) }
-            var pitches: [Pitch] = []
-            var sounding: [Pitch: [Performer.Note]] = [:]
+            var place: [Pitch: Int] = [:]
+            var sounding: [[Performer.Note]] = []
             for note in notes {
                 guard let pitch = note.pitch else { continue }
-                if sounding[pitch] == nil { pitches.append(pitch) }
-                sounding[pitch, default: []].append(note)
+                if let drum = place[pitch] {
+                    sounding[drum].append(note)
+                } else {
+                    place[pitch] = sounding.count
+                    sounding.append([note])
+                }
             }
-            return pitches.flatMap { pitch in Performer.Passage.cut(sounding[pitch] ?? [], seconds: seconds) }
+            return sounding.flatMap { Performer.Passage.cut($0, seconds: seconds) }
         }
 
         static func alone(_ notes: [Performer.Note], seconds: Double, courses: Int, of course: (Performer.Note) -> Int) -> [Performer.Passage] {

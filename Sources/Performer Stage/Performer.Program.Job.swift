@@ -142,12 +142,10 @@
                 }
             }
 
-            // SAFETY: DispatchQueue.concurrentPerform workers each write one job's sound from their own thread; no await inside.
-            let done = Mutex<[Int: [[Double]]]>([:])
-            // SAFETY: the same workers record the first failure from their own threads; no await inside, so a lock fits.
-            let failure = Mutex<Instrument.Error?>(nil)
+            // SAFETY: DispatchQueue.concurrentPerform workers each write one job's sound or failure from their own thread; no await inside.
+            let done = Mutex<[Int: Result<[[Double]], Instrument.Error>]>([:])
             DispatchQueue.concurrentPerform(iterations: jobs.count) { [parts, cues, lute, trials] index in
-                let heard: [[Double]]
+                let heard: Result<[[Double]], Instrument.Error>
                 switch jobs[index] {
                 case .passage(let place, let passage):
                     let player = parts[place].player
@@ -159,37 +157,46 @@
                         key = File.Cache.Key(digest: hasher.finalize())
                     }
                     if let store, let key, let kept = store.bytes(for: key).flatMap(Self.ears) {
-                        heard = kept
+                        heard = .success(kept)
                     } else {
                         do throws(Instrument.Error) {
-                            heard = try player.heard(passage, on: lute, interval: interval)
+                            let ears = try player.heard(passage, on: lute, interval: interval)
+                            if let store, let key {
+                                do throws(File.Cache.Error) {
+                                    try store.keep(Self.bytes(ears), for: key)
+                                } catch {}
+                            }
+                            heard = .success(ears)
                         } catch {
-                            failure.withLock { $0 = $0 ?? error }
-                            return
-                        }
-                        if let store, let key {
-                            do throws(File.Cache.Error) {
-                                try store.keep(Self.bytes(heard), for: key)
-                            } catch {}
+                            heard = .failure(error)
                         }
                     }
 
-                case .effect(let place): heard = [sound(cues[place].effect, UInt64(place))]
+                case .effect(let place): heard = .success([sound(cues[place].effect, UInt64(place))])
                 }
                 done.withLock { $0[index] = heard }
             }
 
-            if let error = failure.withLock({ $0 }) { throw .instrument(error) }
+            let results = done.withLock { $0 }
+            var sounds: [Int: [[Double]]] = [:]
+            for index in jobs.indices {
+                guard let result = results[index] else { continue }
+                do throws(Instrument.Error) {
+                    sounds[index] = try result.get()
+                } catch {
+                    throw .instrument(error)
+                }
+            }
 
             var heard = [[[Double]]](repeating: [[Double]](repeating: [Double](repeating: 0, count: count), count: 2), count: parts.count)
             var effects = [[Double]](repeating: [], count: cues.count)
             for one in laid {
-                guard let ears = done.withLock({ $0[one.job] }) else { continue }
+                guard let ears = sounds[one.job] else { continue }
                 one.passage.lay(ears, on: &heard[one.place], hertz: 48_000)
             }
             for (index, job) in jobs.enumerated() {
-                guard case .effect(let place) = job, let ears = done.withLock({ $0[index] }) else { continue }
-                effects[place] = ears.first ?? []
+                guard case .effect(let place) = job, let ears = sounds[index] else { continue }
+                effects[place] = ears[0]
             }
             for (place, part) in parts.enumerated() where part.player.round {
                 heard[place] = [zip(heard[place][0], heard[place][1]).map { $0 + $1 }]

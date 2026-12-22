@@ -27,8 +27,8 @@
             }
             guard alike else {
                 return groups.map { group in
-                    let start = Swift.max((group.first?.start.underlying ?? 0) - lead, 0)
-                    let released = group.map { $0.start.underlying + Swift.min($0.held.underlying, ring) }.max() ?? start
+                    let start = Swift.max(group[group.startIndex].start.underlying - lead, 0)
+                    let released = group.reduce(-Double.infinity) { Swift.max($0, $1.start.underlying + Swift.min($1.held.underlying, ring)) }
                     return Self(
                         start: start,
                         length: Swift.min(released + ring, seconds) - start,
@@ -42,7 +42,7 @@
                 }
             }
             return groups.map { group in
-                let first = group.first?.start.underlying ?? 0
+                let first = group[group.startIndex].start.underlying
                 let start = Swift.max(first - lead, 0)
                 let led = first - start < lead ? first - start : lead
                 let notes = group.map { note in
@@ -50,7 +50,7 @@
                     note.start = Time.Duration.seconds(led + (note.start.underlying - first))
                     return note
                 }
-                let released = notes.map { $0.start.underlying + Swift.min($0.held.underlying, ring) }.max() ?? 0
+                let released = notes.reduce(-Double.infinity) { Swift.max($0, $1.start.underlying + Swift.min($1.held.underlying, ring)) }
                 return Self(start: start, length: Swift.min(released + ring, seconds - start), settle: released, notes: notes)
             }
         }

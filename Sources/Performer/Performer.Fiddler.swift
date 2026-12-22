@@ -62,18 +62,20 @@ extension Performer {
                     travelled = 0
                     behind = 0
                 }
-                let raised = note.pitch.map { Double($0.semitones.advanced(by: -(open[string]).semitones)) } ?? 0
+                let raised = Double(one.pitch.semitones.advanced(by: -(open[string]).semitones))
                 let stopped = raised > 0.5
                 let place = stopped ? instrument.place(raising: raised, on: Cardinal(UInt(string))).underlying : 0
-                let ending =
-                    joining
-                    ? next ?? start + note.held.underlying
-                    : crossing
-                        ? (after?.note.start.underlying ?? start) + Stroke.lift.underlying
-                        : Swift.min(
-                            start + note.held.underlying,
-                            next.map { $0 - Stroke.landing.underlying - Stroke.stopping.resting.underlying - Stroke.lift.underlying } ?? .infinity
-                        )
+                let ending: Double
+                if joining, let next {
+                    ending = next
+                } else if crossing, let after {
+                    ending = after.note.start.underlying + Stroke.lift.underlying
+                } else {
+                    ending = Swift.min(
+                        start + note.held.underlying,
+                        next.map { $0 - Stroke.landing.underlying - Stroke.stopping.resting.underlying - Stroke.lift.underlying } ?? .infinity
+                    )
+                }
                 let beta = Self.beta.far * Double.math.pow(Self.beta.near / Self.beta.far, strength)
                 let rosin = instrument.rosin
                 let impedance = instrument.impedance(of: Cardinal(UInt(string)))
@@ -96,7 +98,7 @@ extension Performer {
                     : crossed
                         ? Acoustics.String.Bow(place: at, speed: Velocity.amount(direction * speed), force: .zero, rosin: rosin)
                         : nil
-                let period = 1 / (note.pitch?.frequency(in: tuning).underlying ?? 440)
+                let period = 1 / one.pitch.frequency(in: tuning).underlying
                 let rise = Swift.min(Swift.max(Self.speaking.periods * period, Self.speaking.least), Self.speaking.most)
                 let bows = Swift.max(Int(((behind + speed * (ending - start)) / Self.bow.underlying).rounded(.up)), 1)
                 let wander = (joined ? strokes[string].last?.wander : nil) ?? Performer.Wander(for: note, string: string)
@@ -160,7 +162,7 @@ extension Performer {
                     held[string][held[string].endIndex - 1].end = ending
                     continue
                 }
-                let above = joined && place > (held[string].last?.place ?? -1) && (earlier.map { $0.pitch != nil } ?? false)
+                let above = joined && place > (held[string].last?.place ?? -1) && earlier?.pitch != nil
                 let down = above ? Self.landing : Stop.pace.down
                 let arrive = above ? start - Stop.landing.laid * down.underlying : start - 0.09
                 let spot = Space.Physical.metres(place)
@@ -200,10 +202,10 @@ extension Performer {
 extension Performer.Fiddler: Performer.Playing {}
 
 extension Performer.Fiddler {
-    package static func strung(_ notes: [Performer.Note]) -> [(note: Performer.Note, string: Int)] {
+    package static func strung(_ notes: [Performer.Note]) -> [(note: Performer.Note, pitch: Pitch, string: Int)] {
         let open = Fiddle.open
         var ends = [Double](repeating: -.infinity, count: open.count)
-        var assigned: [(note: Performer.Note, string: Int)] = []
+        var assigned: [(note: Performer.Note, pitch: Pitch, string: Int)] = []
         assigned.reserveCapacity(notes.count)
         for note in notes.sorted(by: { $0.start < $1.start }) {
             guard let pitch = note.pitch else { continue }
@@ -216,7 +218,7 @@ extension Performer.Fiddler {
             let stopped = free.first { !shaken || pitch.semitones.advanced(by: -(open[$0]).semitones) > 0 }
             let string = stopped ?? free.first ?? reaching.first ?? 0
             ends[string] = start + note.held.underlying
-            assigned.append((note, string))
+            assigned.append((note, pitch, string))
         }
         return assigned
     }
@@ -250,12 +252,6 @@ extension Performer.Fiddler {
         (8, 0.03, 0.25)
     }
     public static var vibrato: (rate: Double, cents: Double, delay: Double, widen: Double) { (5.5, 20, 0.15, 0.25) }
-
-    static func meets(_ note: Performer.Note?, _ start: Double) -> Bool {
-        guard let note else { return false }
-        let end = (note.start + note.held).underlying
-        return note.start.underlying < start && end >= start - together.underlying
-    }
 
     public static var shaking: (rate: Double, width: Double, changing: Double) {
         (0.07, 0.6, 3)

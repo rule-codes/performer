@@ -38,3 +38,6 @@ extension Performer.Hands {
         }
     }
 }
+
+extension Performer.Hands: Swift.Equatable {}
+extension Performer.Hands: Swift.Hashable {}

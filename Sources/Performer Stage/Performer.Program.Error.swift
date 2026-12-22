@@ -9,3 +9,5 @@
         }
     }
 #endif
+
+extension Performer.Program.Error: Swift.Equatable where Effect: Swift.Equatable {}

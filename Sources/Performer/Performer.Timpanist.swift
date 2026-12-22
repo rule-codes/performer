@@ -74,7 +74,7 @@ extension Performer.Timpanist {
         for (drum, kettledrum) in drums.enumerated() {
             var resonator = kettledrum.resonator(heard: directions, below: top, every: interval, in: air, using: &generator)
             let starts = strokes[drum].map { Int(($0.time.underlying / step).rounded()) }
-            let first = starts.first ?? steps
+            let first = starts[0]
             var next = 0
             var index = first
             while index < steps {

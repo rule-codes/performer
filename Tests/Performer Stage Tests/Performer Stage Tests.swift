@@ -94,3 +94,76 @@
         }
     }
 #endif
+
+#if Stage
+    import File_Cache
+    import Foundation
+
+    extension `Performer Stage Tests` {
+        @Suite(.timeLimit(.minutes(30))) struct Program {}
+    }
+
+    extension `Performer Stage Tests`.Program {
+        static func part(_ player: Performer.Player, _ pitches: [Pitch?]) -> Performer.Part {
+            let notes = pitches.enumerated().map { index, pitch in
+                Performer.Note(
+                    at: Time.Duration.seconds(0.005 + 0.02 * Double(index)),
+                    pitch: pitch,
+                    strength: 0.6,
+                    held: Time.Duration.seconds(0.015)
+                )
+            }
+            return Performer.Part(player, notes, pan: .middle, gain: Signal<Double>.Gain(1))
+        }
+
+        static var band: Performer.Program<Double> {
+            Performer.Program(
+                parts: [
+                    part(.lutenist, [Pitch(.d, octave: 3), Pitch(.f, octave: 4), nil]),
+                    part(.bassist, [Pitch(.d, octave: 2), Pitch(.b, octave: 1), nil]),
+                    part(.cellist, [Pitch(.d, octave: 3), Pitch(.e, octave: 3)]),
+                    part(.violinist, [Pitch(.a, octave: 4), Pitch(.b, octave: 4)]),
+                    part(.timpanist, [Pitch(.d, octave: 3), Pitch(.a, octave: 2)]),
+                    part(.timpanist, [Pitch(.d, octave: 3), Pitch(.a, octave: 2)]),
+                ],
+                cues: [
+                    Performer.Cue(1.0, at: Time.Duration.seconds(0.02), gain: 1, outside: true), Performer.Cue(2.0, at: Time.Duration.seconds(0.03), gain: 1),
+                    Performer.Cue(3.0, at: Time.Duration.seconds(0.03), gain: 1, pan: 0.6),
+                ]
+            )
+        }
+
+        static func heard(_ program: Performer.Program<Double>, keeping store: File.Cache?) throws -> (music: Signal<Float>, effects: Signal<Float>) {
+            try program.heard(
+                lasting: Time.Duration.seconds(0.1),
+                rate: try Rate(48_000),
+                gain: { Signal<Double>.Gain($0) },
+                keeping: store,
+                sound: { _, _ in [0.5, -0.5] }
+            )
+        }
+
+        @Test func `every player is heard, and a second hearing reads the kept sound back as it was`() throws {
+            let directory = try #require(File.Cache.directory("performer-tests-\(UInt64.random(in: 0...UInt64.max))"))
+            defer { try? FileManager.default.removeItem(atPath: "\(directory)") }
+            let store = File.Cache(directory, limit: .bytes(200_000_000))
+            let first = try Self.heard(Self.band, keeping: store)
+            let again = try Self.heard(Self.band, keeping: store)
+            #expect(first.music.count == 4_800)
+            #expect(first.music.channel(0).contains { $0 != 0 })
+            #expect(again.music.channel(0) == first.music.channel(0))
+        }
+
+        @Test func `a program within a length keeps the notes and cues that start before it`() {
+            let cut = Self.band.within(Time.Duration.seconds(0.02))
+            #expect(cut.parts.allSatisfy { $0.notes.count <= 1 })
+            #expect(cut.cues.isEmpty)
+            #expect(cut.starts.count == cut.parts.count + 1)
+            #expect(Self.band.starts.last?.count == 3)
+        }
+
+        @Test func `the program's own store of passages is in the user's caches`() {
+            #expect(Performer.passages != nil)
+        }
+    }
+#endif
