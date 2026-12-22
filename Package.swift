@@ -58,7 +58,7 @@ let package = Package(
             name: "Performer Stage Tests",
             dependencies: [
                 .target(name: "Performer Stage"),
-                .product(name: "Rate", package: "rate"),
+                .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
                 .product(name: "Signal", package: "signal"),
             ]
         ),
