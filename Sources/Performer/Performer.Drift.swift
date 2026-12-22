@@ -1,4 +1,3 @@
-internal import Dependency
 internal import Numeric
 internal import Standard_Library_Extensions
 
@@ -51,6 +50,4 @@ extension Performer.Drift {
         let b = deviations[(low + 1) % deviations.count].underlying
         return Time.Duration.seconds(a + (b - a) * part)
     }
-
-    public static var shared: Self { Dependency.Scope.current[Shared.self] }
 }

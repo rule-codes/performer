@@ -1,4 +1,3 @@
-import Dependency
 import Foundation
 import Performer
 import Testing
@@ -106,11 +105,8 @@ extension `Performer Tests`.Rules {
         let lagged = zip(values.dropFirst(), values).reduce(0) { $0 + $1.0 * $1.1 } / Double(values.dropFirst().count)
         #expect(lagged / (spread * spread) > 0.5)
         let notes = Self.run([48, 50, 52, 53], every: 0.3)
-        let (bass, lute) = Dependency.Scope.with {
-            $0[Performer.Drift.Shared.self] = drift
-        } operation: {
-            (Performer.Rules.none.perform(Performer.Sheet(notes)), Performer.Rules.none.perform(Performer.Sheet(notes)))
-        }
+        let bass = Performer.Rules.none.perform(Performer.Sheet(notes), drift: drift)
+        let lute = Performer.Rules.none.perform(Performer.Sheet(notes), drift: drift)
         #expect(bass == lute)
         #expect(bass.map(\.start) != notes.map(\.start))
         #expect(Performer.Rules.none.perform(Performer.Sheet(notes)).map(\.start) == notes.map(\.start))

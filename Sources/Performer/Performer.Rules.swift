@@ -46,7 +46,7 @@ extension Performer.Rules {
         return (0.2 * k * x * x, last ? 0 : -0.1 * k * x * x)
     }
 
-    public func perform(_ sheet: Performer.Sheet, drift: Performer.Drift = .shared) -> [Performer.Note] {
+    public func perform(_ sheet: Performer.Sheet, drift: Performer.Drift = .none) -> [Performer.Note] {
         let order = sheet.notes.indices.sorted { sheet.notes[$0].start < sheet.notes[$1].start }
         guard !order.isEmpty else { return [] }
         let notes = order.map { sheet.notes[$0] }
@@ -111,7 +111,7 @@ extension Performer.Rules {
         }
     }
 
-    public func perform(_ score: some Performer.Score, drift: Performer.Drift = .shared) -> [Performer.Note] {
+    public func perform(_ score: some Performer.Score, drift: Performer.Drift = .none) -> [Performer.Note] {
         perform(score.sheet, drift: drift)
     }
 }

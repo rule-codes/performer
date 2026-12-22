@@ -1,4 +1,3 @@
-internal import Dependency
 internal import Easing
 internal import Numeric
 
@@ -10,15 +9,19 @@ extension Performer {
         public let idle: [Acoustics.String.Finger]
         let notes: [[(start: Double, end: Double, place: Double, cents: Double)]]
 
-        public init(_ score: some Performer.Score, on instrument: Fiddle, rules: Rules = .init()) {
-            self.init(rules.perform(score), on: instrument)
+        public init(
+            _ score: some Performer.Score,
+            on instrument: Fiddle,
+            tuned tuning: Pitch.Tuning = .standard,
+            rules: Rules = .init()
+        ) {
+            self.init(rules.perform(score), on: instrument, tuned: tuning)
         }
 
-        public init(_ notes: [Note], on instrument: Fiddle) {
+        public init(_ notes: [Note], on instrument: Fiddle, tuned tuning: Pitch.Tuning = .standard) {
             self.instrument = instrument
             let open = Fiddle.open
             let length = instrument.length.underlying
-            let tuning = Dependency.Scope.current[Instrument.Tuning.self]
             var stops = [[Stop]](repeating: [], count: open.count)
             var strokes = [[Stroke]](repeating: [], count: open.count)
             var held = [[(start: Double, end: Double, place: Double, cents: Double)]](repeating: [], count: open.count)
@@ -78,7 +81,7 @@ extension Performer {
                 }
                 let beta = Self.beta.far * Double.math.pow(Self.beta.near / Self.beta.far, strength)
                 let rosin = instrument.rosin
-                let impedance = instrument.impedance(of: Cardinal(UInt(string)))
+                let impedance = instrument.impedance(of: Cardinal(UInt(string)), tuned: tuning)
                 let pressure = instrument.pressure(of: Cardinal(UInt(string)))
                 let grip = (rosin.still - rosin.sliding).underlying
                 let most = 2 * impedance * speed / (grip * beta)

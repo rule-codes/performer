@@ -38,7 +38,6 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `Performer.Builder` (enum)
 - `Performer.Cellist` (typealias)
 - `Performer.Drift` (struct)
-- `Performer.Drift.Shared` (enum)
 - `Performer.Each` (struct)
 - `Performer.Fiddler` (struct)
 - `Performer.Hands` (struct)

@@ -164,7 +164,7 @@ extension `Performer Tests`.Fiddler {
         seconds: Double
     ) -> (samples: [Double], cost: Double) {
         var generator = `Performer Tests`.Seeded(state: 7)
-        var sounding = player.instrument.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
+        var sounding = player.instrument.sounding(heard: 1, every: Time.Duration.seconds(interval), tuned: .standard, in: .room, using: &generator)
         let total = Int(seconds / interval)
         var samples = [Double](repeating: 0, count: total)
         let clock = ContinuousClock()
