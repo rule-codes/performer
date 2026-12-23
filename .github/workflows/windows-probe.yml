@@ -18,12 +18,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: stage
-            arguments: --target "Performer Stage"
-          - name: stage-pass-off
-            arguments: --target "Performer Stage" -Xswiftc -Xllvm -Xswiftc -sil-disable-pass=sil-moved-async-var-dbginfo-propagator
-          - name: tests
-            arguments: --build-tests -Xswiftc -enable-testing
+          - name: native
+            arguments: --build-system native --build-tests -Xswiftc -enable-testing
+          - name: native-again
+            arguments: --build-system native --build-tests -Xswiftc -enable-testing
+          - name: native-pass-off
+            arguments: --build-system native --build-tests -Xswiftc -enable-testing -Xswiftc -Xllvm -Xswiftc -sil-disable-pass=sil-moved-async-var-dbginfo-propagator
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
@@ -34,7 +34,12 @@ jobs:
         shell: bash
         run: |
           git config --global core.longpaths true
-          swift package resolve
+          for try in 1 2 3 4 5; do
+            SECONDS=0
+            if timeout 900 swift package resolve > resolve.log 2>&1; then echo "resolve $try ended after $SECONDS s"; exit 0; fi
+            echo "resolve $try failed with $? after $SECONDS s"; tail -5 resolve.log
+          done
+          exit 1
       - name: Build, and on a stop show the compiler processes
         shell: pwsh
         env:
