@@ -70,7 +70,7 @@
             #expect(Set(names).count == 2)
         }
 
-        @Test func `effects are heard where they stand, and the program is as long as asked`() throws {
+        @Test(.timeLimit(.minutes(5))) func `effects are heard where they stand, and the program is as long as asked`() async throws {
             let program = Performer.Program(
                 parts: [],
                 cues: [
@@ -78,7 +78,7 @@
                     Performer.Cue(0.0, at: Time.Duration.seconds(0.2), gain: 1, pan: 0),
                 ]
             )
-            let (music, effects) = try program.heard(
+            let (music, effects) = try await program.heard(
                 lasting: Time.Duration.seconds(0.5),
                 rate: try Rate(48_000),
                 gain: { Signal<Double>.Gain($0) },
@@ -88,8 +88,8 @@
             #expect(effects.count == 24_000)
             #expect(abs(effects.channel(0)[4_800] - Float(2).squareRoot()) < 1e-5)
             #expect(abs(effects.channel(1)[4_800]) < 1e-5)
-            #expect(throws: Performer.Program<Double>.Error.self) {
-                try program.heard(lasting: Time.Duration.seconds(0.5), rate: try Rate(4_000), gain: { Signal<Double>.Gain($0) }, sound: { _, _ in [] })
+            await #expect(throws: Performer.Program<Double>.Error.self) {
+                try await program.heard(lasting: Time.Duration.seconds(0.5), rate: try Rate(4_000), gain: { Signal<Double>.Gain($0) }, sound: { _, _ in [] })
             }
         }
     }
@@ -133,8 +133,8 @@
             )
         }
 
-        static func heard(_ program: Performer.Program<Double>, keeping store: File.Cache?) throws -> (music: Signal<Float>, effects: Signal<Float>) {
-            try program.heard(
+        static func heard(_ program: Performer.Program<Double>, keeping store: File.Cache?) async throws -> (music: Signal<Float>, effects: Signal<Float>) {
+            try await program.heard(
                 lasting: Time.Duration.seconds(0.1),
                 rate: try Rate(48_000),
                 gain: { Signal<Double>.Gain($0) },
@@ -143,12 +143,12 @@
             )
         }
 
-        @Test func `every player is heard, and a second hearing reads the kept sound back as it was`() throws {
+        @Test func `every player is heard, and a second hearing reads the kept sound back as it was`() async throws {
             let directory = try #require(File.Cache.directory("performer-tests-\(UInt64.random(in: 0...UInt64.max))"))
             defer { try? FileManager.default.removeItem(atPath: "\(directory)") }
             let store = File.Cache(directory, limit: .bytes(200_000_000))
-            let first = try Self.heard(Self.band, keeping: store)
-            let again = try Self.heard(Self.band, keeping: store)
+            let first = try await Self.heard(Self.band, keeping: store)
+            let again = try await Self.heard(Self.band, keeping: store)
             #expect(first.music.count == 4_800)
             #expect(first.music.channel(0).contains { $0 != 0 })
             #expect(again.music.channel(0) == first.music.channel(0))

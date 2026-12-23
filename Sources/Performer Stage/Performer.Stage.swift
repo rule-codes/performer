@@ -36,8 +36,8 @@
             count: Int,
             interval: Double,
             using generator: inout some RandomNumberGenerator
-        ) -> [[Float]] {
-            room.heard(soundings, by: microphones, every: interval, using: &generator).map { ear in
+        ) async -> [[Float]] {
+            await room.heard(soundings, by: microphones, every: interval, using: &generator).map { ear in
                 (0..<count).map { $0 < ear.count ? Float(ear[$0]) : 0 }
             }
         }

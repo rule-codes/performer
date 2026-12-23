@@ -16,7 +16,7 @@
             gain: (Effect) -> Signal<Double>.Gain,
             keeping store: File.Cache? = Performer.passages,
             sound: @escaping @Sendable (Effect, UInt64) -> [Double]
-        ) throws(Error) -> (music: Signal<Float>, effects: Signal<Float>) {
+        ) async throws(Error) -> (music: Signal<Float>, effects: Signal<Float>) {
             guard rate.frequency.approximation(as: Double.self) == 48_000 else { throw .rate }
             let interval = 1.0 / 48_000
             let seconds = length.underlying
@@ -24,7 +24,7 @@
             let played = try played(count: count, seconds: seconds, interval: interval, store: store, sound: sound)
             var seed = Threefry.Generator(key: Threefry.Key(seed: 11))
 
-            let music = Performer.Stage.chamber.heard(
+            let music = await Performer.Stage.chamber.heard(
                 zip(parts, played.parts).map { part, ears in
                     Performer.Stage.chamber.sounding(
                         ears.map { $0.map { part.gain.value * $0 } },
@@ -61,7 +61,7 @@
                     }
                     indoors[spot] = channel
                 }
-                let inside = Performer.Stage.parlour.heard(
+                let inside = await Performer.Stage.parlour.heard(
                     indoors.sorted { $0.key < $1.key }.map { spot, channel in
                         Performer.Stage.parlour.sounding([channel], pan: 0.3 * Double(spot))
                     },
