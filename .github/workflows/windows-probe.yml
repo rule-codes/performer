@@ -1,0 +1,83 @@
+# Temporary (rule.codes job 5729): find where the Windows build of performer stops. Removed when the job ends.
+name: windows-probe
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/windows-probe.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: ${{ matrix.name }}
+    runs-on: windows-2022
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: stage
+            arguments: --target "Performer Stage"
+          - name: stage-pass-off
+            arguments: --target "Performer Stage" -Xswiftc -Xllvm -Xswiftc -sil-disable-pass=sil-moved-async-var-dbginfo-propagator
+          - name: tests
+            arguments: --build-tests -Xswiftc -enable-testing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
+        with:
+          swift-version: "6.4"
+          cache-snapshot: false
+      - name: Resolve
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          swift package resolve
+      - name: Build, and on a stop show the compiler processes
+        shell: pwsh
+        env:
+          ARGUMENTS: ${{ matrix.arguments }}
+        run: |
+          $build = Start-Process cmd -ArgumentList "/c swift build -v -c release --enable-all-traits $env:ARGUMENTS > build.log 2>&1" -PassThru
+          $handle = $build.Handle
+          $limit = (Get-Date).AddMinutes(35)
+          while (-not $build.HasExited -and (Get-Date) -lt $limit) {
+            Start-Sleep 60
+            $frontends = Get-Process swift-frontend -ErrorAction SilentlyContinue
+            $long = $frontends | ForEach-Object { "{0}:{1:n0}s:{2:n0}MB" -f $_.Id, $_.CPU, ($_.WorkingSet64 / 1MB) }
+            "$(Get-Date -Format T) lines $((Get-Content build.log).Count) frontends $long"
+            if ($frontends | Where-Object { $_.CPU -gt 600 }) { break }
+          }
+          if ($build.HasExited) {
+            Get-Content build.log -Tail 40
+            "swift build ended with $($build.ExitCode)"
+            exit $build.ExitCode
+          }
+          "STOPPED"
+          Get-Content build.log | Where-Object { $_ -notmatch 'swift-frontend|clang|^\s*$' } | Select-Object -Last 40
+          $stuck = Get-CimInstance Win32_Process -Filter "Name='swift-frontend.exe'"
+          foreach ($one in $stuck) {
+            "---- process $($one.ProcessId), CPU $((Get-Process -Id $one.ProcessId).CPU) s"
+            $line = $one.CommandLine
+            $line.Substring(0, [Math]::Min(3000, $line.Length))
+            $response = [regex]::Match($line, '@"?([^"]+\.(resp|txt))"?')
+            if ($response.Success) {
+              Copy-Item $response.Groups[1].Value "response-$($one.ProcessId).txt"
+              Select-String -Path "response-$($one.ProcessId).txt" -Pattern '\.swift|module-name|Performer|^-O' | Select-Object -First 60 | ForEach-Object Line
+            }
+          }
+          # The stuck job again, with each pass and function named: the last lines say where it loops.
+          $first = $stuck | Sort-Object { -(Get-Process -Id $_.ProcessId).CPU } | Select-Object -First 1
+          $line = $first.CommandLine
+          $response = [regex]::Match($line, '@"?([^"]+)"?')
+          if ($response.Success) { Copy-Item $response.Groups[1].Value again.resp; $line = $line.Replace($response.Value, "@again.resp") }
+          taskkill /f /im swift-build.exe /im swift-frontend.exe /im swift-driver.exe
+          Set-Content again.cmd "$line -Xllvm -sil-print-pass-run > passes.log 2>&1" -Encoding ascii
+          $again = Start-Process cmd -ArgumentList "/c again.cmd" -PassThru
+          if (-not $again.WaitForExit(420000)) { "the job again: still running after 420 s"; taskkill /f /t /pid $again.Id }
+          else { "the job again ended with $($again.ExitCode)" }
+          "passes.log: $((Get-Item passes.log).Length) bytes"
+          Get-Content passes.log -Tail 60 | ForEach-Object { $_.Substring(0, [Math]::Min(600, $_.Length)) }
+          exit 1
