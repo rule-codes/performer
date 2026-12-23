@@ -16,6 +16,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/instrument", branch: "main"),
         .package(url: "https://github.com/rule-codes/acoustics", branch: "main", traits: ["String"]),
         .package(url: "https://github.com/rule-codes/signal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/sparse", branch: "main"),
         .package(url: "https://github.com/rule-codes/easing", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-cache", branch: "main"),
@@ -36,6 +37,7 @@ let package = Package(
                 .product(name: "Acoustics String", package: "acoustics"),
                 .product(name: "Easing", package: "easing"),
                 .product(name: "Numeric", package: "numeric"),
+                .product(name: "Sparse", package: "sparse"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
             ]
         ),

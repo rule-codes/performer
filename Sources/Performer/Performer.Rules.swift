@@ -1,4 +1,5 @@
 internal import Numeric
+internal import Sparse
 
 extension Performer {
     public struct Rules: Hashable, Sendable {
@@ -51,8 +52,7 @@ extension Performer.Rules {
         guard !order.isEmpty else { return [] }
         let notes = order.map { sheet.notes[$0] }
         let count = notes.count
-        var place = [Int](repeating: 0, count: sheet.notes.count)
-        for (sorted, written) in order.enumerated() { place[written] = sorted }
+        let place = Sparse.Ordering(permutation: order).position
         var interval = (0..<count).map { index in
             index + 1 < count ? (notes[index + 1].start - notes[index].start).underlying : notes[index].held.underlying
         }

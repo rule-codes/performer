@@ -259,27 +259,14 @@
         }
 
         static func ears(_ bytes: [Byte]) -> [[Double]]? {
-            var at = 0
-            func next() -> UInt64? {
-                guard at + 8 <= bytes.count else { return nil }
-                var value: UInt64 = 0
-                for shift in (0..<8) { value |= UInt64(bytes[at + shift].bitPattern) << UInt64(8 * shift) }
-                at += 8
-                return value
-            }
-            guard let count = next(), count <= 16 else { return nil }
+            var reader = Instrument.Resonance.Reader(bytes: bytes)
+            guard let count = reader.number(), count <= 16 else { return nil }
             var ears: [[Double]] = []
             for _ in 0..<count {
-                guard let length = next(), length <= UInt64((bytes.count - at) / 8) else { return nil }
-                var ear: [Double] = []
-                ear.reserveCapacity(Int(length))
-                for _ in 0..<length {
-                    guard let value = next() else { return nil }
-                    ear.append(Double(bitPattern: value))
-                }
+                guard let ear = reader.doubles() else { return nil }
                 ears.append(ear)
             }
-            return at == bytes.count ? ears : nil
+            return reader.offset == bytes.count ? ears : nil
         }
     }
 
