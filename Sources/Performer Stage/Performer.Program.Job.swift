@@ -37,10 +37,32 @@
                 using: &seed
             )
 
+            var indoors: [Int: [Double]] = [:]
+            var street = Signal<Float>.Bus(rate: rate, count: Cardinal(UInt(count)))
             do throws(Signal<Float>.Error) {
-                let effects = try laid(played.effects, rate: rate, count: count, gain: gain)
+                for (cue, sound) in zip(cues, played.effects) {
+                    let gain = cue.gain * gain(cue.effect)
+                    if cue.outside {
+                        let signal = try Signal(rate: rate, channels: [sound.map { Float($0) }])
+                        let instant: Rational
+                        do throws(Rational.Error) {
+                            instant = try Rational(exactly: cue.time.underlying)
+                        } catch {
+                            preconditionFailure("an effect's time is a finite number of seconds")
+                        }
+                        street.lay(signal, at: instant, gain: Signal<Float>.Gain(gain), pan: Signal<Float>.Pan(cue.pan))
+                        continue
+                    }
+                    let spot = Swift.min(Swift.max(Int((cue.pan.position / 0.3).rounded()), -2), 2)
+                    var channel = indoors.removeValue(forKey: spot) ?? [Double](repeating: 0, count: count)
+                    let from = Int((cue.time.underlying * 48_000).rounded())
+                    for (index, value) in sound.enumerated() where from + index >= 0 && from + index < channel.count {
+                        channel[from + index] += gain.value * value
+                    }
+                    indoors[spot] = channel
+                }
                 let inside = await Performer.Stage.parlour.heard(
-                    effects.indoors.sorted { $0.key < $1.key }.map { spot, channel in
+                    indoors.sorted { $0.key < $1.key }.map { spot, channel in
                         Performer.Stage.parlour.sounding([channel], pan: 0.3 * Double(spot))
                     },
                     count: count,
@@ -49,43 +71,11 @@
                 )
                 return (
                     music: try Signal(rate: rate, channels: music),
-                    effects: try Signal(rate: rate, channels: inside).mixed(with: effects.street, at: 0)
+                    effects: try Signal(rate: rate, channels: inside).mixed(with: street.signal(), at: 0)
                 )
             } catch {
                 throw .signal(error)
             }
-        }
-
-        private func laid(
-            _ sounds: [[Double]],
-            rate: Rate,
-            count: Int,
-            gain: (Effect) -> Signal<Double>.Gain
-        ) throws(Signal<Float>.Error) -> (indoors: [Int: [Double]], street: Signal<Float>) {
-            var indoors: [Int: [Double]] = [:]
-            var street = Signal<Float>.Bus(rate: rate, count: Cardinal(UInt(count)))
-            for (cue, sound) in zip(cues, sounds) {
-                let gain = cue.gain * gain(cue.effect)
-                if cue.outside {
-                    let signal = try Signal(rate: rate, channels: [sound.map { Float($0) }])
-                    let instant: Rational
-                    do throws(Rational.Error) {
-                        instant = try Rational(exactly: cue.time.underlying)
-                    } catch {
-                        preconditionFailure("an effect's time is a finite number of seconds")
-                    }
-                    street.lay(signal, at: instant, gain: Signal<Float>.Gain(gain), pan: Signal<Float>.Pan(cue.pan))
-                    continue
-                }
-                let spot = Swift.min(Swift.max(Int((cue.pan.position / 0.3).rounded()), -2), 2)
-                var channel = indoors.removeValue(forKey: spot) ?? [Double](repeating: 0, count: count)
-                let from = Int((cue.time.underlying * 48_000).rounded())
-                for (index, value) in sound.enumerated() where from + index >= 0 && from + index < channel.count {
-                    channel[from + index] += gain.value * value
-                }
-                indoors[spot] = channel
-            }
-            return (indoors, street.signal())
         }
     }
 
@@ -102,18 +92,30 @@
             store: File.Cache?,
             sound: @escaping @Sendable (Effect, UInt64) -> [Double]
         ) throws(Error) -> (parts: [[[Double]]], effects: [[Double]]) {
-            var lute: (lute: Instrument.Lute, body: Instrument.Resonance)?
-            if parts.contains(where: { $0.player == .lutenist }) {
-                let made = Instrument.Lute(ringing: .physical)
-                do throws(Instrument.Error) {
-                    lute = (made, try made.resonance())
-                } catch {
-                    throw .instrument(error)
-                }
-            }
+            let lute = try strung()
+            let cut = cut(seconds: seconds, interval: interval, on: lute?.lute)
+            let trials = store == nil ? [:] : try trials(on: lute, interval: interval)
+            let sounds = try sounded(cut.jobs, on: lute, interval: interval, store: store, trials: trials, sound: sound)
+            return mixed(cut.laid, jobs: cut.jobs, sounds: sounds, count: count)
+        }
 
+        private func strung() throws(Error) -> (lute: Instrument.Lute, body: Instrument.Resonance)? {
+            guard parts.contains(where: { $0.player == .lutenist }) else { return nil }
+            let made = Instrument.Lute(ringing: .physical)
+            do throws(Instrument.Error) {
+                return (made, try made.resonance())
+            } catch {
+                throw .instrument(error)
+            }
+        }
+
+        private func cut(
+            seconds: Double,
+            interval: Double,
+            on lute: Instrument.Lute?
+        ) -> (jobs: [Job], laid: [(place: Int, passage: Performer.Passage, job: Int)]) {
             let passages = parts.enumerated().flatMap { place, part in
-                part.player.passages(part.notes, seconds: seconds, on: lute?.lute).map { (place: place, passage: $0, cost: $0.length * part.player.cost) }
+                part.player.passages(part.notes, seconds: seconds, on: lute).map { (place: place, passage: $0, cost: $0.length * part.player.cost) }
             }
             var alike: [Swift.String: Int] = [:]
             var first: [(place: Int, passage: Performer.Passage, cost: Double)] = []
@@ -130,28 +132,41 @@
                     first.append(one)
                 }
             }
-            let jobs = first.map { Job.passage($0.place, $0.passage) } + cues.indices.map { Job.effect($0) }
+            return (first.map { Job.passage($0.place, $0.passage) } + cues.indices.map { Job.effect($0) }, laid)
+        }
 
+        private func trials(
+            on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?,
+            interval: Double
+        ) throws(Error) -> [Performer.Player: [Byte]] {
             var trials: [Performer.Player: [Byte]] = [:]
-            if store != nil {
-                for part in parts where trials[part.player] == nil {
-                    guard let first = part.notes.first(where: { $0.pitch != nil }) else { continue }
-                    var note = first
-                    note.start = Time.Duration.seconds(0.005)
-                    note.held = Time.Duration.seconds(0.02)
-                    var trial = Performer.Passage(start: 0, length: 0.03, settle: 0.03, notes: [note])
-                    if part.player == .lutenist, let lute { trial.course = Performer.Lutenist.course(of: note, among: lute.lute.courses) }
-                    if part.player == .bassist { trial.course = Performer.Bassist.course(of: note) }
-                    if part.player == .cellist { trial.course = Performer.Cellist.strung([note]).first?.string }
-                    if part.player == .violinist { trial.course = Performer.Violinist.strung([note]).first?.string }
-                    do throws(Instrument.Error) {
-                        trials[part.player] = Self.bytes(try part.player.heard(trial, on: lute, interval: interval))
-                    } catch {
-                        throw .instrument(error)
-                    }
+            for part in parts where trials[part.player] == nil {
+                guard let first = part.notes.first(where: { $0.pitch != nil }) else { continue }
+                var note = first
+                note.start = Time.Duration.seconds(0.005)
+                note.held = Time.Duration.seconds(0.02)
+                var trial = Performer.Passage(start: 0, length: 0.03, settle: 0.03, notes: [note])
+                if part.player == .lutenist, let lute { trial.course = Performer.Lutenist.course(of: note, among: lute.lute.courses) }
+                if part.player == .bassist { trial.course = Performer.Bassist.course(of: note) }
+                if part.player == .cellist { trial.course = Performer.Cellist.strung([note]).first?.string }
+                if part.player == .violinist { trial.course = Performer.Violinist.strung([note]).first?.string }
+                do throws(Instrument.Error) {
+                    trials[part.player] = Self.bytes(try part.player.heard(trial, on: lute, interval: interval))
+                } catch {
+                    throw .instrument(error)
                 }
             }
+            return trials
+        }
 
+        private func sounded(
+            _ jobs: [Job],
+            on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?,
+            interval: Double,
+            store: File.Cache?,
+            trials: [Performer.Player: [Byte]],
+            sound: @escaping @Sendable (Effect, UInt64) -> [Double]
+        ) throws(Error) -> [Int: [[Double]]] {
             // SAFETY: DispatchQueue.concurrentPerform workers each write one job's sound or failure from their own thread; no await inside.
             let done = Mutex<[Int: Result<[[Double]], Instrument.Error>]>([:])
             DispatchQueue.concurrentPerform(iterations: jobs.count) { [parts, cues, lute, trials] index in
@@ -198,6 +213,15 @@
                 }
             }
 
+            return sounds
+        }
+
+        private func mixed(
+            _ laid: [(place: Int, passage: Performer.Passage, job: Int)],
+            jobs: [Job],
+            sounds: [Int: [[Double]]],
+            count: Int
+        ) -> (parts: [[[Double]]], effects: [[Double]]) {
             var heard = [[[Double]]](repeating: [[Double]](repeating: [Double](repeating: 0, count: count), count: 2), count: parts.count)
             var effects = [[Double]](repeating: [], count: cues.count)
             for one in laid {
