@@ -37,32 +37,10 @@
                 using: &seed
             )
 
-            var indoors: [Int: [Double]] = [:]
-            var street = Signal<Float>.Bus(rate: rate, count: Cardinal(UInt(count)))
             do throws(Signal<Float>.Error) {
-                for (cue, sound) in zip(cues, played.effects) {
-                    let gain = cue.gain * gain(cue.effect)
-                    if cue.outside {
-                        let signal = try Signal(rate: rate, channels: [sound.map { Float($0) }])
-                        let instant: Rational
-                        do throws(Rational.Error) {
-                            instant = try Rational(exactly: cue.time.underlying)
-                        } catch {
-                            preconditionFailure("an effect's time is a finite number of seconds")
-                        }
-                        street.lay(signal, at: instant, gain: Signal<Float>.Gain(gain), pan: Signal<Float>.Pan(cue.pan))
-                        continue
-                    }
-                    let spot = Swift.min(Swift.max(Int((cue.pan.position / 0.3).rounded()), -2), 2)
-                    var channel = indoors.removeValue(forKey: spot) ?? [Double](repeating: 0, count: count)
-                    let from = Int((cue.time.underlying * 48_000).rounded())
-                    for (index, value) in sound.enumerated() where from + index >= 0 && from + index < channel.count {
-                        channel[from + index] += gain.value * value
-                    }
-                    indoors[spot] = channel
-                }
+                let effects = try laid(played.effects, rate: rate, count: count, gain: gain)
                 let inside = await Performer.Stage.parlour.heard(
-                    indoors.sorted { $0.key < $1.key }.map { spot, channel in
+                    effects.indoors.sorted { $0.key < $1.key }.map { spot, channel in
                         Performer.Stage.parlour.sounding([channel], pan: 0.3 * Double(spot))
                     },
                     count: count,
@@ -71,11 +49,43 @@
                 )
                 return (
                     music: try Signal(rate: rate, channels: music),
-                    effects: try Signal(rate: rate, channels: inside).mixed(with: street.signal(), at: 0)
+                    effects: try Signal(rate: rate, channels: inside).mixed(with: effects.street, at: 0)
                 )
             } catch {
                 throw .signal(error)
             }
+        }
+
+        private func laid(
+            _ sounds: [[Double]],
+            rate: Rate,
+            count: Int,
+            gain: (Effect) -> Signal<Double>.Gain
+        ) throws(Signal<Float>.Error) -> (indoors: [Int: [Double]], street: Signal<Float>) {
+            var indoors: [Int: [Double]] = [:]
+            var street = Signal<Float>.Bus(rate: rate, count: Cardinal(UInt(count)))
+            for (cue, sound) in zip(cues, sounds) {
+                let gain = cue.gain * gain(cue.effect)
+                if cue.outside {
+                    let signal = try Signal(rate: rate, channels: [sound.map { Float($0) }])
+                    let instant: Rational
+                    do throws(Rational.Error) {
+                        instant = try Rational(exactly: cue.time.underlying)
+                    } catch {
+                        preconditionFailure("an effect's time is a finite number of seconds")
+                    }
+                    street.lay(signal, at: instant, gain: Signal<Float>.Gain(gain), pan: Signal<Float>.Pan(cue.pan))
+                    continue
+                }
+                let spot = Swift.min(Swift.max(Int((cue.pan.position / 0.3).rounded()), -2), 2)
+                var channel = indoors.removeValue(forKey: spot) ?? [Double](repeating: 0, count: count)
+                let from = Int((cue.time.underlying * 48_000).rounded())
+                for (index, value) in sound.enumerated() where from + index >= 0 && from + index < channel.count {
+                    channel[from + index] += gain.value * value
+                }
+                indoors[spot] = channel
+            }
+            return (indoors, street.signal())
         }
     }
 
