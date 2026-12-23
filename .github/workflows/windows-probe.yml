@@ -19,7 +19,6 @@ jobs:
       matrix:
         include:
           - name: debug
-            fixed: true
             arguments: --build-system native
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,7 +55,8 @@ jobs:
             Get-Content build.log -Tail 40
             "swift build ended with $($build.ExitCode)"
             if ($build.ExitCode -ne 0) { exit $build.ExitCode }
-            swift test --enable-all-traits --build-system native 2>&1 | Select-Object -Last 30
+            swift test --enable-all-traits --build-system native 2>&1 | Tee-Object test.log | Out-Null
+            Select-String -Path test.log -Pattern 'recorded an issue|^\s*\S? *(Expectation|Caught|Test run with)|at .*Tests\.swift:\d+' -Context 0,3 | ForEach-Object { $_.ToString() }
             "swift test ended with $LASTEXITCODE"
             exit $LASTEXITCODE
           }
