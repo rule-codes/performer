@@ -20,8 +20,8 @@ jobs:
         include:
           - name: debug
             arguments: --build-system native
-          - name: debug-pass-off
-            arguments: --build-system native -Xswiftc -Xllvm -Xswiftc -sil-disable-pass=sil-moved-async-var-dbginfo-propagator
+          - name: debug-again
+            arguments: --build-system native
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
@@ -56,7 +56,10 @@ jobs:
           if ($build.HasExited) {
             Get-Content build.log -Tail 40
             "swift build ended with $($build.ExitCode)"
-            exit $build.ExitCode
+            if ($build.ExitCode -ne 0) { exit $build.ExitCode }
+            swift test --enable-all-traits --build-system native 2>&1 | Select-Object -Last 30
+            "swift test ended with $LASTEXITCODE"
+            exit $LASTEXITCODE
           }
           "STOPPED"
           Get-Content build.log | Where-Object { $_ -notmatch 'swift-frontend|clang|^\s*$' } | Select-Object -Last 40
