@@ -20,8 +20,6 @@ jobs:
         include:
           - name: debug
             arguments: --build-system native
-          - name: debug-again
-            arguments: --build-system native
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
@@ -51,7 +49,7 @@ jobs:
             $frontends = Get-Process swift-frontend -ErrorAction SilentlyContinue
             $long = $frontends | ForEach-Object { "{0}:{1:n0}s:{2:n0}MB" -f $_.Id, $_.CPU, ($_.WorkingSet64 / 1MB) }
             "$(Get-Date -Format T) lines $((Get-Content build.log).Count) frontends $long"
-            if ($frontends | Where-Object { $_.CPU -gt 600 }) { break }
+            if ($frontends | Where-Object { $_.CPU -gt 240 }) { break }
           }
           if ($build.HasExited) {
             Get-Content build.log -Tail 40
@@ -81,10 +79,19 @@ jobs:
           $response = [regex]::Match($line, '@"?([^"]+)"?')
           if ($response.Success) { Copy-Item $response.Groups[1].Value again.resp; $line = $line.Replace($response.Value, "@again.resp") }
           taskkill /f /im swift-build.exe /im swift-frontend.exe /im swift-driver.exe
-          Set-Content again.cmd "$line -Xllvm -sil-print-pass-run > passes.log 2>&1" -Encoding ascii
+          Set-Content again.cmd "$line -Xllvm -sil-print-pass-name > passes.log 2>&1" -Encoding ascii
           $again = Start-Process cmd -ArgumentList "/c again.cmd" -PassThru
-          if (-not $again.WaitForExit(420000)) { "the job again: still running after 420 s"; taskkill /f /t /pid $again.Id }
+          if (-not $again.WaitForExit(120000)) { "the job again: still running after 120 s"; taskkill /f /t /pid $again.Id }
           else { "the job again ended with $($again.ExitCode)" }
           "passes.log: $((Get-Item passes.log).Length) bytes"
-          Get-Content passes.log -Tail 60 | ForEach-Object { $_.Substring(0, [Math]::Min(600, $_.Length)) }
+          Get-Content passes.log -Tail 12 | ForEach-Object { $_.Substring(0, [Math]::Min(900, $_.Length)) }
+          Set-Content sil.cmd "$line -Xllvm -sil-print-before=sil-moved-async-var-dbginfo-propagator > sil.log 2>&1" -Encoding ascii
+          $sil = Start-Process cmd -ArgumentList "/c sil.cmd" -PassThru
+          if (-not $sil.WaitForExit(120000)) { taskkill /f /t /pid $sil.Id }
+          "sil.log: $((Get-Item sil.log).Length) bytes"
+          $all = Get-Content sil.log
+          $from = ($all | Select-String -Pattern '^// \*\*\*|SIL function before|^sil ' | Where-Object { $_.Line -match '^sil ' } | Select-Object -Last 1).LineNumber
+          "==== the last function printed, from line $from of $($all.Count)"
+          $all[([Math]::Max(0, $from - 6))..($from)] | ForEach-Object { $_.Substring(0, [Math]::Min(900, $_.Length)) }
+          $all[$from..($all.Count - 1)] | Where-Object { $_ -match '^bb[0-9]+|debug_value|^ +(br|cond_br|switch_enum|try_apply|apply|hop_to_executor|return|throw)' } | Select-Object -First 500 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }
           exit 1
