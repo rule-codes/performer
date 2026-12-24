@@ -10,7 +10,7 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `.package(url: "https://github.com/rule-codes/performer", branch: "main")`
 - `.product(name: "Performer", package: "performer")`
-- `.product(name: "Performer Stage", package: "performer")`
+- `.product(name: "Performer Stage", package: "performer")`, which needs `traits: ["Stage"]` on the `.package` line
 
 ## Products
 
