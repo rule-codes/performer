@@ -27,6 +27,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/threefry", branch: "main"),
         .package(url: "https://github.com/rule-codes/pair", branch: "main"),
         .package(url: "https://github.com/rule-codes/rational", branch: "main"),
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
     ],
     targets: [
         .target(
@@ -39,6 +40,7 @@ let package = Package(
                 .product(name: "Numeric", package: "numeric"),
                 .product(name: "Sparse", package: "sparse"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .target(

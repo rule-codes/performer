@@ -1,51 +1,23 @@
 internal import Easing
 internal import Numeric
+internal import Product_Macro
 
 extension Performer {
+    @Memberwise
     public struct Stroke: Hashable, Sendable {
         public var start: Time.Duration.Value<Double>
         public var end: Time.Duration.Value<Double>
         public var place: Space::Space.Length<Space.Physical, Double>
         public var speed: Velocity.Value<Double>
         public var force: Force.Value<Double>
-        public var rosin: Acoustics.String.Rosin
+        public var rosin: Acoustics.String.Rosin = .init()
         public var swell: Swell?
         public var from: Acoustics.String.Bow?
-        public var into: Bool
-        public var rise: Time.Duration.Value<Double>
-        public var ending: Ending
+        public var into: Bool = false
+        public var rise: Time.Duration.Value<Double> = Performer.Stroke.attack
+        public var ending: Ending = .stopped
         public var wander: Performer.Wander?
         public var swelling: ClosedRange<Time.Duration.Value<Double>>?
-
-        public init(
-            start: Time.Duration.Value<Double>,
-            end: Time.Duration.Value<Double>,
-            place: Space::Space.Length<Space.Physical, Double>,
-            speed: Velocity.Value<Double>,
-            force: Force.Value<Double>,
-            rosin: Acoustics.String.Rosin = .init(),
-            swell: Swell? = nil,
-            from: Acoustics.String.Bow? = nil,
-            into: Bool = false,
-            rise: Time.Duration.Value<Double> = Performer.Stroke.attack,
-            ending: Ending = .stopped,
-            wander: Performer.Wander? = nil,
-            swelling: ClosedRange<Time.Duration.Value<Double>>? = nil
-        ) {
-            self.start = start
-            self.end = end
-            self.place = place
-            self.speed = speed
-            self.force = force
-            self.rosin = rosin
-            self.swell = swell
-            self.from = from
-            self.into = into
-            self.rise = rise
-            self.ending = ending
-            self.wander = wander
-            self.swelling = swelling
-        }
     }
 }
 

@@ -1,27 +1,15 @@
 internal import Numeric
+internal import Product_Macro
 internal import Sparse
 
 extension Performer {
+    @Memberwise
     public struct Rules: Hashable, Sendable {
         public var phrase: Double = 1.5
         public var turn: Double = 0.3
         public var high: Double = 1
         public var contrast: Double = 1
         public var ritard: Double = 1
-
-        public init(
-            phrase: Double = 1.5,
-            turn: Double = 0.3,
-            high: Double = 1,
-            contrast: Double = 1,
-            ritard: Double = 1
-        ) {
-            self.phrase = phrase
-            self.turn = turn
-            self.high = high
-            self.contrast = contrast
-            self.ritard = ritard
-        }
     }
 }
 
