@@ -15,21 +15,20 @@ extension Performer {
         ) {
             let count = Int(bitPattern: count)
             self.beat = beat
-            let phases = (1...(count / 2)).map { _ -> Double in generator.unit() * 2 * Double.pi }
-            var series = (0..<count).map { n -> Double in
-                var sum = 0.0
-                for (index, phase) in phases.enumerated() {
-                    let f = Double(index + 1)
-                    sum +=
-                        Double.math.pow(f, -exponent / 2)
-                        * Double.math.cos(2 * Double.pi * f * Double(n) / Double(count) + phase)
+            var series = [Time.Duration.Value<Double>](repeating: .zero, count: count)
+            for harmonic in 1...(count / 2) {
+                let phase = generator.unit() * 2 * Double.pi
+                let f = Double(harmonic)
+                let amplitude = Double.math.pow(f, -exponent / 2)
+                for n in series.indices {
+                    let angle: Double = 2 * Double.pi * f * Double(n) / Double(count) + phase
+                    series[n] = Time.Duration.seconds(series[n].underlying + amplitude * Double.math.cos(angle))
                 }
-                return sum
             }
-            let mean = series.reduce(0, +) / Double(count)
-            let spread = (series.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(count)).squareRoot()
-            for index in series.indices { series[index] = (series[index] - mean) / spread * deviation.underlying }
-            self.deviations = series.map { Time.Duration.seconds($0) }
+            let mean = series.reduce(0) { $0 + $1.underlying } / Double(count)
+            let spread = (series.reduce(0) { $0 + ($1.underlying - mean) * ($1.underlying - mean) } / Double(count)).squareRoot()
+            for index in series.indices { series[index] = Time.Duration.seconds((series[index].underlying - mean) / spread * deviation.underlying) }
+            self.deviations = series
         }
     }
 }
