@@ -39,6 +39,15 @@
             #expect(Performer.Player.timpanist.passages(notes, seconds: 5).map(\.notes.count) == [2, 1])
         }
 
+        @Test func `a trumpet's phrase is one passage, and is heard as one sound in the whole room`() throws {
+            let notes = [Self.note(Pitch(.g, octave: 4), at: 0), Self.note(Pitch(.c, octave: 5), at: 0.2), Self.note(Pitch(.g, octave: 4), at: 9)]
+            let passages = Performer.Player.trumpeter.passages(notes, seconds: 20)
+            #expect(passages.map(\.notes.count) == [2, 1])
+            let heard = try Performer.Player.trumpeter.heard(try #require(passages.last), on: nil, interval: 1.0 / 48_000)
+            #expect(heard.count == 1)
+            #expect(heard[0].contains { $0.magnitude > 0.01 })
+        }
+
         @Test func `each course of a lute is cut on its own, and equal notes far apart make one passage to play`() {
             let notes = [
                 Self.note(Pitch(.d, octave: 3), at: 1, held: 1),
@@ -124,6 +133,7 @@
                     part(.bassist, [Pitch(.d, octave: 2), Pitch(.b, octave: 1), nil]),
                     part(.cellist, [Pitch(.d, octave: 3), Pitch(.e, octave: 3)]),
                     part(.violinist, [Pitch(.a, octave: 4), Pitch(.b, octave: 4)]),
+                    part(.trumpeter, [Pitch(.g, octave: 4), Pitch(.c, octave: 5)]),
                     part(.timpanist, [Pitch(.d, octave: 3), Pitch(.a, octave: 2)]),
                     part(.timpanist, [Pitch(.d, octave: 3), Pitch(.a, octave: 2)]),
                 ],

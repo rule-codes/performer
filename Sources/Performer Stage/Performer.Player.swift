@@ -9,6 +9,7 @@
             case timpanist
             case cellist
             case violinist
+            case trumpeter
         }
     }
 
@@ -20,6 +21,7 @@
             case .violinist: 8
             case .bassist: 5
             case .timpanist: 3
+            case .trumpeter: 3
             }
         }
 
@@ -37,6 +39,7 @@
             if self == .violinist {
                 return Self.bowed(notes, seconds: seconds) { Performer.Violinist($0, on: Instrument.Violin()).touched }
             }
+            if self == .trumpeter { return Performer.Passage.cut(notes, seconds: seconds, alike: true) }
             guard self == .timpanist else { return Performer.Passage.cut(notes, seconds: seconds) }
             var place: [Pitch: Int] = [:]
             var sounding: [[Performer.Note]] = []
@@ -94,13 +97,13 @@
             }
         }
 
-        var round: Bool { self == .bassist || self == .cellist || self == .violinist }
+        var round: Bool { self == .bassist || self == .cellist || self == .violinist || self == .trumpeter }
 
         var directivity: Acoustics.Room.Directivity {
             switch self {
             case .lutenist: .init(toward: Instrument.Lute.listener.map { Vector(x: -$0[2], y: -$0[0], z: 0) })
             case .timpanist: .init(toward: Performer.Timpanist.listener)
-            case .bassist, .cellist, .violinist: .omni
+            case .bassist, .cellist, .violinist, .trumpeter: .omni
             }
         }
 
@@ -162,6 +165,12 @@
                     under: passage.course == nil ? 1e-10 : Performer.Passage.faint,
                     from: Time.Duration.seconds(passage.from)
                 )
+
+            case .trumpeter:
+                return [
+                    Performer.Trumpeter(passage.notes, on: Instrument.Trumpet())
+                        .heard(lasting: Time.Duration.seconds(passage.settle + 1), every: step, keeping: 2, using: &seed)
+                ]
             }
         }
     }
