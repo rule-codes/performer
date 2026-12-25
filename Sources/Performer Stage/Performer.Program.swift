@@ -29,7 +29,7 @@
             parts.map { $0.notes.map(\.start) } + [cues.map(\.time)]
         }
     }
-#endif
 
-extension Performer.Program: Swift.Equatable where Effect: Swift.Equatable {}
-extension Performer.Program: Swift.Hashable where Effect: Swift.Hashable {}
+    extension Performer.Program: Swift.Equatable where Effect: Swift.Equatable {}
+    extension Performer.Program: Swift.Hashable where Effect: Swift.Hashable {}
+#endif

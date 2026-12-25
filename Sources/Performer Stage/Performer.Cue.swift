@@ -20,7 +20,6 @@
     }
 
     extension Performer.Cue: Sendable where Effect: Sendable {}
+    extension Performer.Cue: Swift.Equatable where Effect: Swift.Equatable {}
+    extension Performer.Cue: Swift.Hashable where Effect: Swift.Hashable {}
 #endif
-
-extension Performer.Cue: Swift.Equatable where Effect: Swift.Equatable {}
-extension Performer.Cue: Swift.Hashable where Effect: Swift.Hashable {}

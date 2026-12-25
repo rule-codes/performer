@@ -16,7 +16,7 @@
             }
         }
     }
-#endif
 
-extension Performer.Part: Swift.Equatable {}
-extension Performer.Part: Swift.Hashable {}
+    extension Performer.Part: Swift.Equatable {}
+    extension Performer.Part: Swift.Hashable {}
+#endif

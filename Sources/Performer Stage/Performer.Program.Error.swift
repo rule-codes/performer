@@ -8,8 +8,8 @@
             case signal(Signal<Float>.Error)
         }
     }
+
+    extension Performer.Program.Error: Swift.Equatable where Effect: Swift.Equatable {}
+
+    extension Performer.Program.Error: Swift.Hashable where Effect: Swift.Hashable {}
 #endif
-
-extension Performer.Program.Error: Swift.Equatable where Effect: Swift.Equatable {}
-
-extension Performer.Program.Error: Swift.Hashable where Effect: Swift.Hashable {}
