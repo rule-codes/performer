@@ -98,6 +98,7 @@
 #if Stage
     import File_Cache
     import Foundation
+    import NIST_FIPS_180
 
     extension `Performer Stage Tests` {
         @Suite(.timeLimit(.minutes(30))) struct Program {}
@@ -152,6 +153,28 @@
             #expect(first.music.count == 4_800)
             #expect(first.music.channel(0).contains { $0 != 0 })
             #expect(again.music.channel(0) == first.music.channel(0))
+        }
+
+        @Test func `a passage asked twice is played once with a store, and played again without one`() async throws {
+            let directory = try #require(File.Cache.directory("performer-tests-\(UInt64.random(in: 0...UInt64.max))"))
+            defer { try? FileManager.default.removeItem(atPath: "\(directory)") }
+            let store = File.Cache(directory, limit: .bytes(200_000_000))
+            let alone = Performer.Program<Double>(parts: [Self.part(.timpanist, [Pitch(.d, octave: 3)])], cues: [])
+            let first = try await Self.heard(alone, keeping: store)
+            let names = try FileManager.default.contentsOfDirectory(atPath: "\(directory)")
+            #expect(names.count == 1)
+            let name = try #require(names.first)
+            let digest = try #require(NIST.FIPS.`180`.Digest(hex: Swift.String(name.dropLast(".entry".count))))
+            let key = File.Cache.Key(digest: digest)
+            let ears = try #require(store.bytes(for: key).flatMap(Performer.Program<Double>.ears))
+            try store.keep(Performer.Program<Double>.bytes(ears.map { $0.map { _ in 0 } }), for: key)
+            let kept = try await Self.heard(alone, keeping: store)
+            #expect(kept.music.channel(0).allSatisfy { $0 == 0 })
+            for _ in 0..<2 {
+                let played = try await Self.heard(alone, keeping: nil)
+                #expect(played.music.channel(0).contains { $0 != 0 })
+                #expect(played.music.channel(0) == first.music.channel(0))
+            }
         }
 
         @Test func `a program within a length keeps the notes and cues that start before it`() {
