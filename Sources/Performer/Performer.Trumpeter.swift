@@ -1,5 +1,5 @@
 extension Performer {
-    public struct Trumpeter: Sendable {
+    public struct Trumpeter: Sendable, Hashable {
         public let trumpet: Instrument.Trumpet
         public let breaths: [Breath]
 
