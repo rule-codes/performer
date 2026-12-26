@@ -35,6 +35,8 @@ let package = Package(
             dependencies: [
                 .product(name: "Pair", package: "pair"),
                 .product(name: "Instrument", package: "instrument"),
+                .product(name: "Instrument Kettledrum", package: "instrument"),
+                .product(name: "Instrument Trumpet", package: "instrument"),
                 .product(name: "Acoustics String", package: "acoustics"),
                 .product(name: "Easing", package: "easing"),
                 .product(name: "Numeric", package: "numeric"),
