@@ -11,7 +11,7 @@ extension `Performer Tests`.Rules {
         semitones.indices.map { index in
             Performer.Note(
                 at: Time.Duration.seconds(Double(index) * every),
-                pitch: Pitch(semitones: semitones[index]),
+                pitch: Pitch(semitones: Integer(semitones[index])),
                 strength: 0.5,
                 held: Time.Duration.seconds(every)
             )

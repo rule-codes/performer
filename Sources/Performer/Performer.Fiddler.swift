@@ -65,7 +65,7 @@ extension Performer {
                     travelled = 0
                     behind = 0
                 }
-                let raised = Double(one.pitch.semitones.advanced(by: -(open[string]).semitones))
+                let raised = (one.pitch.semitones - open[string].semitones).approximation
                 let stopped = raised > 0.5
                 let place = stopped ? instrument.place(raising: raised, on: Cardinal(UInt(string))).underlying : 0
                 let ending: Double
@@ -218,7 +218,7 @@ extension Performer.Fiddler {
             for string in open.indices.reversed() where open[string] <= pitch { reaching.append(string) }
             let free = reaching.filter { ends[$0] <= start + overlap.underlying }
             let shaken = (note.vibrato ?? vibrato.cents) != 0 && note.held >= long
-            let stopped = free.first { !shaken || pitch.semitones.advanced(by: -(open[$0]).semitones) > 0 }
+            let stopped = free.first { !shaken || pitch > open[$0] }
             let string = stopped ?? free.first ?? reaching.first ?? 0
             ends[string] = start + note.held.underlying
             assigned.append((note, pitch, string))

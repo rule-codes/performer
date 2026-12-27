@@ -57,7 +57,7 @@ extension Performer.Rules {
         }
         for index in notes.indices {
             guard let pitch = notes[index].pitch else { continue }
-            level[index] += high * Double(pitch.semitones + 12 - 60) / 4
+            level[index] += high * (pitch.semitones + 12 - 60).approximation / 4
             if index + 1 < count {
                 let base = Self.contrasted(interval[index] * 1_000)
                 interval[index] += 1.5 * contrast * base / 1_000

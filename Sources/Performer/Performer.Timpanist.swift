@@ -34,8 +34,8 @@ extension Performer.Timpanist {
     ]
 
     public static func radius(for pitch: Pitch) -> Space::Space.Length<Space.Physical, Double> {
-        func distance(_ range: ClosedRange<Pitch>) -> Int {
-            Swift.abs(2 * pitch.semitones - range.lowerBound.semitones - range.upperBound.semitones)
+        func distance(_ range: ClosedRange<Pitch>) -> Integer {
+            (2 * pitch.semitones - range.lowerBound.semitones - range.upperBound.semitones).absolute
         }
         var best = set[0]
         for drum in set.dropFirst() where distance(drum.range) < distance(best.range) { best = drum }

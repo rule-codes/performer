@@ -49,7 +49,7 @@ extension `Performer Tests`.Reference {
             let next = index + 1 < played.count ? played[index + 1].at : start + 1.5
             return .init(
                 at: Time.Duration.seconds(start),
-                pitch: Pitch(semitones: Int(played[index].key) - 12),
+                pitch: Pitch(semitones: Integer(Int(played[index].key) - 12)),
                 strength: 0.55,
                 held: Time.Duration.seconds(max(next - start, 0.3) + 0.6)
             )

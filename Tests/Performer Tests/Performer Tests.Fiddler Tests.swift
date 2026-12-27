@@ -14,7 +14,7 @@ extension `Performer Tests`.Fiddler {
     static func note(_ start: Double, _ semitones: Int, held: Double, strength: Double = 0.5) -> Performer.Note {
         .init(
             at: Time.Duration.seconds(start),
-            pitch: Pitch(semitones: semitones),
+            pitch: Pitch(semitones: Integer(semitones)),
             strength: strength,
             held: Time.Duration.seconds(held)
         )

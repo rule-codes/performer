@@ -15,7 +15,7 @@ private struct Figure: Performer.Score {
 
 extension `Performer Tests`.Score {
     static func note(_ start: Double, _ semitones: Int, held: Double = 0.4) -> Performer.Note {
-        .init(at: Time.Duration.seconds(start), pitch: Pitch(semitones: semitones), strength: 0.5, held: Time.Duration.seconds(held))
+        .init(at: Time.Duration.seconds(start), pitch: Pitch(semitones: Integer(semitones)), strength: 0.5, held: Time.Duration.seconds(held))
     }
 
     @Test func `a figure is performed as its notes on a sheet`() {
