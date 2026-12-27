@@ -169,10 +169,10 @@ extension `Performer Tests`.Stop {
 }
 
 extension `Performer Tests`.Bassist {
-    static func note(on bass: Instrument.Contrabass) -> [Double] {
+    static func note(on bass: Instrument.Contrabass) throws -> [Double] {
         let interval = 1 / 96_000.0
         var generator = `Performer Tests`.Seeded(state: 7)
-        var sounding = bass.sounding(heard: 6, every: Time.Duration.seconds(interval), using: &generator)
+        var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(interval), using: &generator)
         let player = Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],
             on: bass
@@ -185,8 +185,8 @@ extension `Performer Tests`.Bassist {
     }
 
     @Test(arguments: [Instrument.Contrabass(), Instrument.Contrabass(ringing: .physical)])
-    func `The note starts at its time`(bass: Instrument.Contrabass) {
-        let samples = Self.note(on: bass)
+    func `The note starts at its time`(bass: Instrument.Contrabass) throws {
+        let samples = try Self.note(on: bass)
         let change = zip(samples.dropFirst(), samples).map { $0 - $1 }
         func level(_ from: Double, _ to: Double) -> Double {
             let slice = change[Int(from * 96_000)..<Int(to * 96_000)]
@@ -203,7 +203,7 @@ extension `Performer Tests`.Bassist {
         let interval = 1 / 96_000.0
         let bass = Instrument.Contrabass()
         var generator = `Performer Tests`.Seeded(state: 7)
-        var sounding = bass.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
+        var sounding = try bass.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
         let player = Performer.Bassist(
             [.init(at: 0.12, pitch: Pitch(semitones: 36), strength: 0.8, held: 0.12)],
             on: bass
@@ -232,10 +232,10 @@ extension `Performer Tests`.Bassist {
         #expect(ending.map { $0.value < -12 } == true, "\(ending.map { "\($0.value) dB" } ?? "no level") against the held note, 0.12 s after its end")
     }
 
-    @Test func `Notes go to the highest string that reaches them, and a thump to the top string`() {
+    @Test func `Notes go to the highest string that reaches them, and a thump to the top string`() throws {
         let bass = Instrument.Contrabass()
         var generator = `Performer Tests`.Seeded(state: 7)
-        var sounding = bass.sounding(heard: 1, every: 1 / 96_000.0, using: &generator)
+        var sounding = try bass.sounding(heard: 1, every: 1 / 96_000.0, using: &generator)
         let player = Performer.Bassist(
             [
                 .init(at: 1, pitch: Pitch(semitones: 24), strength: 0.5, held: 0.3),
@@ -258,11 +258,11 @@ extension `Performer Tests`.Bassist {
 }
 
 extension `Performer Tests`.Bassist {
-    @Test func `Strings the hands are away from sound the same with no fingers as with fingers held away`() {
+    @Test func `Strings the hands are away from sound the same with no fingers as with fingers held away`() throws {
         let interval = 1 / 96_000.0
         let bass = Instrument.Contrabass()
         var generator = `Performer Tests`.Seeded(state: 7)
-        var bare = bass.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
+        var bare = try bass.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
         var held = bare
         let player = Performer.Bassist(
             [.init(at: 0.06, pitch: Pitch(semitones: 36), strength: 0.8, held: 0.1)],

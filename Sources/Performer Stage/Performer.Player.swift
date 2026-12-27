@@ -127,7 +127,7 @@
 
             case .bassist:
                 let bass = Instrument.Contrabass()
-                var sounding = bass.sounding(heard: 2, every: step, using: &seed)
+                var sounding = try bass.sounding(heard: 2, every: step, using: &seed)
                 if let course = passage.course { sounding.still = sounding.strings.indices.map { $0 != course } }
                 return Performer.Bassist(passage.notes, on: bass).heard(
                     on: sounding,

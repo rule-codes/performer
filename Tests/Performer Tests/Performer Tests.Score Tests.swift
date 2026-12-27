@@ -69,10 +69,10 @@ extension `Performer Tests`.Score {
         #expect(cello.stops.map(\.count).reduce(0, +) >= 2)
     }
 
-    @Test func `hearing stops once the string has gone quiet`() {
+    @Test func `hearing stops once the string has gone quiet`() throws {
         let bass = Performer.Bassist([Self.note(0.01, 38, held: 0.02)])
         var generator = `Performer Tests`.Seeded(state: 1)
-        let sounding = bass.bass.sounding(heard: 1, every: Time.Duration.seconds(1.0 / 48_000), using: &generator)
+        let sounding = try bass.bass.sounding(heard: 1, every: Time.Duration.seconds(1.0 / 48_000), using: &generator)
         let heard = bass.heard(on: sounding, lasting: Time.Duration.seconds(0.2), settling: Time.Duration.seconds(0.05), under: 10)
         #expect(heard.allSatisfy { $0.count < 9_600 })
     }

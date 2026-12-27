@@ -14,9 +14,9 @@ extension `Performer Tests` {
 extension `Performer Tests`.Reference {
     static let interval = 1 / 96_000.0
 
-    static func bass(_ bass: Instrument.Contrabass) -> [Float] {
+    static func bass(_ bass: Instrument.Contrabass) throws(Instrument.Error) -> [Float] {
         var generator = `Performer Tests`.Seeded(state: 7)
-        var sounding = bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
+        var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
         let player = Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],
             on: bass
@@ -70,7 +70,7 @@ extension `Performer Tests`.Reference {
     }
 
     @Test func `With physical losses both references render, finite and sounding`() throws(Instrument.Error) {
-        let bass = Self.bass(Instrument.Contrabass(ringing: .physical))
+        let bass = try Self.bass(Instrument.Contrabass(ringing: .physical))
         let lute = try Self.lute(Instrument.Lute(ringing: .physical), on: Self.resonance)
         for samples in [bass, lute] {
             #expect(samples.allSatisfy { $0.isFinite })
@@ -79,9 +79,9 @@ extension `Performer Tests`.Reference {
     }
 
     @Test(arguments: [Instrument.Contrabass(), Instrument.Contrabass(ringing: .physical)])
-    func `After the last note the hand leaves without a sound`(bass: Instrument.Contrabass) {
+    func `After the last note the hand leaves without a sound`(bass: Instrument.Contrabass) throws {
         var generator = `Performer Tests`.Seeded(state: 7)
-        var sounding = bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
+        var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
         let player = Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],
             on: bass
