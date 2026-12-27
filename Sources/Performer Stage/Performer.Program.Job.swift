@@ -24,14 +24,11 @@
             let played = try played(count: count, seconds: seconds, interval: interval, store: store, sound: sound)
             var seed = Threefry.Generator(key: Threefry.Key(seed: 11))
 
-            let music = await Performer.Stage.chamber.heard(
+            let music = try await Self.heard(
                 zip(parts, played.parts).map { part, ears in
-                    Performer.Stage.chamber.sounding(
-                        ears.map { $0.map { part.gain.value * $0 } },
-                        pan: part.pan.position,
-                        radiating: part.player.directivity
-                    )
+                    (ears.map { $0.map { part.gain.value * $0 } }, part.pan.position, part.player.directivity)
                 },
+                on: .chamber,
                 count: count,
                 interval: interval,
                 using: &seed
@@ -61,20 +58,40 @@
                     }
                     indoors[spot] = channel
                 }
-                let inside = await Performer.Stage.parlour.heard(
-                    indoors.sorted { $0.key < $1.key }.map { spot, channel in
-                        Performer.Stage.parlour.sounding([channel], pan: 0.3 * Double(spot))
-                    },
-                    count: count,
-                    interval: interval,
-                    using: &seed
-                )
+            } catch {
+                throw .signal(error)
+            }
+            let inside = try await Self.heard(
+                indoors.sorted { $0.key < $1.key }.map { spot, channel in ([channel], 0.3 * Double(spot), .omni) },
+                on: .parlour,
+                count: count,
+                interval: interval,
+                using: &seed
+            )
+            do throws(Signal<Float>.Error) {
                 return (
                     music: try Signal(rate: rate, channels: music),
                     effects: try Signal(rate: rate, channels: inside).mixed(with: street.signal(), at: 0)
                 )
             } catch {
                 throw .signal(error)
+            }
+        }
+
+        private static func heard(
+            _ sounds: [(signals: [[Double]], pan: Double, directivity: Acoustics.Room.Directivity)],
+            on stage: Performer.Stage,
+            count: Int,
+            interval: Double,
+            using generator: inout some RandomNumberGenerator
+        ) async throws(Error) -> [[Float]] {
+            do throws(Acoustics.Room.Error) {
+                let soundings = try sounds.map { sound throws(Acoustics.Room.Error) in
+                    try stage.sounding(sound.signals, pan: sound.pan, radiating: sound.directivity)
+                }
+                return try await stage.heard(soundings, count: count, interval: interval, using: &generator)
+            } catch {
+                throw .room(error)
             }
         }
     }

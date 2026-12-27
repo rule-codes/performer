@@ -24,8 +24,8 @@
             )
         }
 
-        func sounding(_ signals: [[Double]], pan: Double, radiating directivity: Acoustics.Room.Directivity = .omni) -> Acoustics.Room.Sounding {
-            Acoustics.Room.Sounding(
+        func sounding(_ signals: [[Double]], pan: Double, radiating directivity: Acoustics.Room.Directivity = .omni) throws(Acoustics.Room.Error) -> Acoustics.Room.Sounding {
+            try Acoustics.Room.Sounding(
                 Acoustics.Room.Source(at: Point(x: depth + ahead, y: room.size[1] / 2 - 2 * pan, z: height.sources), radiating: directivity),
                 signals
             )
@@ -36,8 +36,8 @@
             count: Int,
             interval: Double,
             using generator: inout some RandomNumberGenerator
-        ) async -> [[Float]] {
-            await room.heard(soundings, by: microphones, every: interval, using: &generator).map { ear in
+        ) async throws(Acoustics.Room.Error) -> [[Float]] {
+            try await room.heard(soundings, by: microphones, every: interval, using: &generator).map { ear in
                 (0..<count).map { $0 < ear.count ? Float(ear[$0]) : 0 }
             }
         }
