@@ -95,8 +95,8 @@
             )
             #expect(music.count == 24_000)
             #expect(effects.count == 24_000)
-            #expect(abs(effects.channel(0)[4_800] - Float(2).squareRoot()) < 1e-5)
-            #expect(abs(effects.channel(1)[4_800]) < 1e-5)
+            #expect(try abs(effects.channel(0)[4_800] - Float(2).squareRoot()) < 1e-5)
+            #expect(try abs(effects.channel(1)[4_800]) < 1e-5)
             await #expect(throws: Performer.Program<Double>.Error.self) {
                 try await program.heard(lasting: Time.Duration.seconds(0.5), rate: try Rate(4_000), gain: { Signal<Double>.Gain($0) }, sound: { _, _ in [] })
             }
@@ -161,8 +161,8 @@
             let first = try await Self.heard(Self.band, keeping: store)
             let again = try await Self.heard(Self.band, keeping: store)
             #expect(first.music.count == 4_800)
-            #expect(first.music.channel(0).contains { $0 != 0 })
-            #expect(again.music.channel(0) == first.music.channel(0))
+            #expect(try first.music.channel(0).contains { $0 != 0 })
+            #expect(try again.music.channel(0) == first.music.channel(0))
         }
 
         @Test func `a passage asked twice is played once with a store, and played again without one`() async throws {
@@ -179,11 +179,11 @@
             let ears = try #require(store.bytes(for: key).flatMap(Performer.Program<Double>.ears))
             try store.keep(Performer.Program<Double>.bytes(ears.map { $0.map { _ in 0 } }), for: key)
             let kept = try await Self.heard(alone, keeping: store)
-            #expect(kept.music.channel(0).allSatisfy { $0 == 0 })
+            #expect(try kept.music.channel(0).allSatisfy { $0 == 0 })
             for _ in 0..<2 {
                 let played = try await Self.heard(alone, keeping: nil)
-                #expect(played.music.channel(0).contains { $0 != 0 })
-                #expect(played.music.channel(0) == first.music.channel(0))
+                #expect(try played.music.channel(0).contains { $0 != 0 })
+                #expect(try played.music.channel(0) == first.music.channel(0))
             }
         }
 
