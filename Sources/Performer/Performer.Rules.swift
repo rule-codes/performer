@@ -1,6 +1,5 @@
 internal import Numeric
 internal import Product_Macro
-internal import Sparse
 
 extension Performer {
     @Memberwise
@@ -40,13 +39,13 @@ extension Performer.Rules {
         guard !order.isEmpty else { return [] }
         let notes = order.map { sheet.notes[$0] }
         let count = notes.count
-        let place = Sparse.Ordering(permutation: order).position
+        let place = Dictionary(uniqueKeysWithValues: zip(order, notes.indices))
         var interval = (0..<count).map { index in
             index + 1 < count ? (notes[index + 1].start - notes[index].start).underlying : notes[index].held.underlying
         }
         var level = [Double](repeating: 0, count: count)
         for phrase in sheet.phrases {
-            let members = phrase.map { place[$0] }.sorted()
+            let members = phrase.clamped(to: notes.indices).compactMap { place[$0] }.sorted()
             guard let first = members.first, let last = members.last, last > first else { continue }
             let span = (notes[last].start - notes[first].start).underlying
             for index in members {

@@ -24,6 +24,16 @@ extension `Performer Tests`.Score {
         #expect(played.count == 2)
     }
 
+    @Test(arguments: [0..<9, -3..<2, 0..<Int.max])
+    func `a phrase that reaches past the notes shapes the notes it holds`(phrase: Range<Int>) {
+        var whole = Figure().sheet
+        whole.phrases = [0..<2]
+        var past = Figure().sheet
+        past.phrases = [phrase]
+        #expect(Performer.Rules().perform(past) == Performer.Rules().perform(whole))
+        #expect(Performer.Rules().perform(past) != Performer.Rules().perform(Performer.Sheet(Figure().sheet.notes)))
+    }
+
     @Test func `a note's held time is replaced`() {
         #expect(Self.note(0, 50).held(Time.Duration.seconds(2)).held == Time.Duration.seconds(2))
     }
