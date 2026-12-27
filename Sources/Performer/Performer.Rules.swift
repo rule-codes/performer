@@ -17,11 +17,11 @@ extension Performer.Rules {
 
     static func contrasted(_ interval: Double) -> Double {
         let points: [(Double, Double)] = [(30, 0), (200, -11), (400, -7), (600, 0)]
-        guard interval > 30, interval < 600 else { return 0 }
-        for (a, b) in zip(points, points.dropFirst()) where interval <= b.0 {
-            return a.1 + (b.1 - a.1) * (interval - a.0) / (b.0 - a.0)
+        var level = 0.0
+        for (a, b) in zip(points, points.dropFirst()) where interval > a.0 && interval <= b.0 {
+            level = a.1 + (b.1 - a.1) * (interval - a.0) / (b.0 - a.0)
         }
-        return 0
+        return level
     }
 
     func arch(at position: Double, last: Bool) -> (interval: Double, level: Double) {
@@ -35,67 +35,79 @@ extension Performer.Rules {
     }
 
     public func perform(_ sheet: Performer.Sheet, drift: Performer.Drift = .none) -> [Performer.Note] {
-        let order = sheet.notes.indices.sorted { sheet.notes[$0].start < sheet.notes[$1].start }
-        guard !order.isEmpty else { return [] }
-        let notes = order.map { sheet.notes[$0] }
-        let count = notes.count
-        let place = Dictionary(uniqueKeysWithValues: zip(order, notes.indices))
-        var interval = (0..<count).map { index in
-            index + 1 < count ? (notes[index + 1].start - notes[index].start).underlying : notes[index].held.underlying
+        let order = sheet.notes.enumerated().sorted { $0.element.start < $1.element.start }
+        var line = order.map { (note: $0.element, interval: $0.element.held.underlying, level: 0.0, onset: 0.0) }
+        guard let opening = line.first?.note.start.underlying else { return [] }
+        var place = [Int](repeating: 0, count: line.count)
+        for (index, one) in order.enumerated() { place[one.offset] = index }
+        for index in line.indices where index + 1 < line.count {
+            line[index].interval = (line[index + 1].note.start - line[index].note.start).underlying
         }
-        var level = [Double](repeating: 0, count: count)
-        for phrase in sheet.phrases {
-            let members = phrase.clamped(to: notes.indices).compactMap { place[$0] }.sorted()
-            guard let first = members.first, let last = members.last, last > first else { continue }
-            let span = (notes[last].start - notes[first].start).underlying
-            for index in members {
-                let position = span > 0 ? (notes[index].start - notes[first].start).underlying / span : 0
-                let change = arch(at: position, last: index == last)
-                interval[index] *= 1 + change.interval
-                level[index] += change.level
+        for phrase in sheet.phrases { shape(&line, place[phrase.clamped(to: place.indices)].sorted()) }
+        for index in line.indices {
+            guard let pitch = line[index].note.pitch else { continue }
+            line[index].level += high * (pitch.semitones + 12 - 60).approximation / 4
+            if index + 1 < line.count {
+                let base = Self.contrasted(line[index].interval * 1_000)
+                line[index].interval += 1.5 * contrast * base / 1_000
+                line[index].level += 0.075 * contrast * base
             }
         }
-        for index in notes.indices {
-            guard let pitch = notes[index].pitch else { continue }
-            level[index] += high * (pitch.semitones + 12 - 60).approximation / 4
-            if index + 1 < count {
-                let base = Self.contrasted(interval[index] * 1_000)
-                interval[index] += 1.5 * contrast * base / 1_000
-                level[index] += 0.075 * contrast * base
-            }
+        var onset = opening
+        for index in line.indices {
+            line[index].onset = onset
+            onset += line[index].interval
         }
-        var onset = [notes[0].start.underlying]
-        for index in notes.indices.dropFirst() { onset.append(onset[index - 1] + interval[index - 1]) }
-        if ritard > 0, count > 1 {
-            let end = onset[count - 1]
-            let from = Swift.max(end - 1.3 * ritard, onset[0])
-            let length = end - from
-            let w = 1 / (1 + 3 * ritard)
-            let q = 3.0
-            let a = Double.math.pow(w, q) - 1
-            func reached(_ x: Double) -> Double {
-                length * (Double.math.pow(1 + a * x, 1 - 1 / q) - 1) / (a * (1 - 1 / q))
-            }
-            if length > 0 {
-                for index in onset.indices {
-                    guard onset[index] > from else { continue }
-                    onset[index] = from + reached((onset[index] - from) / length)
-                }
-                let before = onset[count - 1] - onset[count - 2]
-                interval[count - 1] = Swift.max(interval[count - 1], 1.25 * before)
-            }
-        }
-        return (0..<count).map { index in
-            var note = notes[index]
-            let played = index + 1 < count ? onset[index + 1] - onset[index] : interval[index]
-            let written =
-                index + 1 < count ? (notes[index + 1].start - notes[index].start).underlying : note.held.underlying
-            let start = onset[index]
+        slow(&line, from: opening)
+        var notes: [Performer.Note] = []
+        notes.reserveCapacity(line.count)
+        for index in line.indices {
+            let current = line[index]
+            var note = current.note
+            let start = current.onset
+            let next = index + 1 < line.count ? line[index + 1] : nil
+            let played = next.map { $0.onset - start } ?? current.interval
+            let written = (next.map { $0.note.start - note.start } ?? note.held).underlying
             note.start = Time.Duration.seconds(start + drift.deviation(at: Time.Duration.seconds(start)).underlying)
             note.held = Time.Duration.seconds(note.held.underlying * (written > 0 ? played / written : 1))
-            note.strength *= Double.math.pow(10, level[index] / 20)
-            return note
+            note.strength *= Double.math.pow(10, current.level / 20)
+            notes.append(note)
         }
+        return notes
+    }
+
+    private typealias Line = [(note: Performer.Note, interval: Double, level: Double, onset: Double)]
+
+    private func shape(_ line: inout Line, _ members: [Int]) {
+        guard let first = members.first, let last = members.last, first >= 0, last > first, last < line.count else { return }
+        let begins = line[first].note.start
+        let span = (line[last].note.start - begins).underlying
+        for index in members where 0 <= index && index < line.count {
+            let position = span > 0 ? (line[index].note.start - begins).underlying / span : 0
+            let change = arch(at: position, last: index == last)
+            line[index].interval *= 1 + change.interval
+            line[index].level += change.level
+        }
+    }
+
+    private func slow(_ line: inout Line, from opening: Double) {
+        let last = line.count - 1
+        guard ritard > 0, last >= 1 else { return }
+        let end = line[last].onset
+        let from = Swift.max(end - 1.3 * ritard, opening)
+        let length = end - from
+        let w = 1 / (1 + 3 * ritard)
+        let q = 3.0
+        let a = Double.math.pow(w, q) - 1
+        func reached(_ x: Double) -> Double {
+            length * (Double.math.pow(1 + a * x, 1 - 1 / q) - 1) / (a * (1 - 1 / q))
+        }
+        guard length > 0 else { return }
+        for index in line.indices where line[index].onset > from {
+            line[index].onset = from + reached((line[index].onset - from) / length)
+        }
+        let before = line[last].onset - line[last - 1].onset
+        line[last].interval = Swift.max(line[last].interval, 1.25 * before)
     }
 
     public func perform(_ score: some Performer.Score, drift: Performer.Drift = .none) -> [Performer.Note] {

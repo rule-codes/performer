@@ -34,42 +34,42 @@
             #expect(Performer.Program<Double>.ears(Swift.Array(bytes.dropLast())) == nil)
         }
 
-        @Test func `each kettledrum is cut on its own`() {
+        @Test func `each kettledrum is cut on its own`() throws {
             let notes = [Self.note(Pitch(.d, octave: 3), at: 0), Self.note(Pitch(.a, octave: 2), at: 0.5), Self.note(Pitch(.d, octave: 3), at: 1)]
-            #expect(Performer.Player.timpanist.passages(notes, seconds: 5).map(\.notes.count) == [2, 1])
+            #expect(try Performer.Player.timpanist.passages(notes, seconds: 5).map(\.notes.count) == [2, 1])
         }
 
         @Test func `a trumpet's phrase is one passage, and is heard as one sound in the whole room`() throws {
             let notes = [Self.note(Pitch(.g, octave: 4), at: 0), Self.note(Pitch(.c, octave: 5), at: 0.2), Self.note(Pitch(.g, octave: 4), at: 9)]
-            let passages = Performer.Player.trumpeter.passages(notes, seconds: 20)
+            let passages = try Performer.Player.trumpeter.passages(notes, seconds: 20)
             #expect(passages.map(\.notes.count) == [2, 1])
             let heard = try Performer.Player.trumpeter.heard(try #require(passages.last), on: nil, interval: 1.0 / 48_000)
             #expect(heard.count == 1)
             #expect(heard[0].contains { $0.magnitude > 0.01 })
         }
 
-        @Test func `each course of a lute is cut on its own, and equal notes far apart make one passage to play`() {
+        @Test func `each course of a lute is cut on its own, and equal notes far apart make one passage to play`() throws {
             let notes = [
                 Self.note(Pitch(.d, octave: 3), at: 1, held: 1),
                 Self.note(Pitch(.a, octave: 4), at: 1.2, held: 1),
                 Self.note(Pitch(.d, octave: 3), at: 9.7, held: 1),
             ]
-            let passages = Performer.Player.lutenist.passages(notes, seconds: 30, on: Instrument.Lute())
+            let passages = try Performer.Player.lutenist.passages(notes, seconds: 30, on: Instrument.Lute())
             #expect(passages.map(\.notes.count) == [1, 1, 1])
             #expect(Set(passages.compactMap(\.course)).count == 2)
             #expect(Set(passages.map { Performer.Program<Double>.name($0, played: .lutenist, interval: 1.0 / 48_000) }).count == 2)
         }
 
-        @Test func `each string of a bass is cut on its own`() {
+        @Test func `each string of a bass is cut on its own`() throws {
             let notes = [Self.note(Pitch(.d, octave: 2), at: 0, held: 2), Self.note(Pitch(.g, octave: 2), at: 0.5), Self.note(Pitch(.d, octave: 2), at: 2, held: 2)]
-            let passages = Performer.Player.bassist.passages(notes, seconds: 20)
+            let passages = try Performer.Player.bassist.passages(notes, seconds: 20)
             #expect(passages.map(\.notes.count) == [2, 1])
             #expect(passages.map(\.course) == [2, 3])
         }
 
-        @Test func `each string of a fiddle plays alone over the whole phrase's plan, a note on a busy string moved lower`() {
+        @Test func `each string of a fiddle plays alone over the whole phrase's plan, a note on a busy string moved lower`() throws {
             let notes = [Self.note(Pitch(.e, octave: 4), at: 3, held: 3), Self.note(Pitch(.f, octave: 4), at: 5, held: 0.5)]
-            let passages = Performer.Player.violinist.passages(notes, seconds: 20)
+            let passages = try Performer.Player.violinist.passages(notes, seconds: 20)
             #expect(passages.map(\.course) == [0, 1])
             #expect(passages.map(\.notes.count) == [2, 2])
             #expect(passages.map(\.from).first.map { $0 > 1.5 } == true)

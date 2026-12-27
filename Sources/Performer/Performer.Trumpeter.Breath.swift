@@ -45,10 +45,10 @@ extension Performer.Trumpeter.Breath {
 
     static func rise(_ tongue: Performer.Trumpeter.Tongue) -> Double { tongue == .struck ? Instrument.Trumpet.tongue.underlying : 0.002 }
 
-    var span: Range<Double> { Swift.max(start.underlying - Self.lead, 0)..<(end.underlying + Self.fall) }
+    var span: (from: Double, to: Double) { (Swift.max(start.underlying - Self.lead, 0), end.underlying + Self.fall) }
 
     func pressure(of trumpet: Instrument.Trumpet, at time: Double) -> Pressure.Value<Double> {
-        let from = span.lowerBound
+        let from = span.from
         let struck = Easing<Double>.smoothstep(from: from, to: from + Self.rise(tongue), at: time)
         let closing = 1 - Easing<Double>.smoothstep(from: end.underlying, to: end.underlying + Self.fall, at: time)
         let push = Self.settling.soft + Self.settling.strength * strength
@@ -62,7 +62,7 @@ extension Performer.Trumpeter.Breath {
 
     func bent(at time: Double) -> Double {
         var astray = Self.unsteady.cents * wander.value(at: time, rate: Self.unsteady.rate, channel: 1)
-        if tongue == .struck { astray += Self.scooped.cents * Double.math.exp(-(time - span.lowerBound) / Self.scooped.time) }
+        if tongue == .struck { astray += Self.scooped.cents * Double.math.exp(-(time - span.from) / Self.scooped.time) }
         guard vibrato != 0 else { return astray }
         let from = start.underlying + Self.shaking.delay
         let widened = Easing<Double>.smootherstep(from: from, to: from + Self.shaking.widen, at: time)

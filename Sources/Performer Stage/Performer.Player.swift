@@ -25,37 +25,41 @@
             }
         }
 
-        func passages(_ notes: [Performer.Note], seconds: Double, on lute: Instrument.Lute? = nil) -> [Performer.Passage] {
-            if self == .lutenist, let lute {
+        func passages(_ notes: [Performer.Note], seconds: Double, on lute: Instrument.Lute? = nil) throws(Performer.Error) -> [Performer.Passage] {
+            switch self {
+            case .lutenist:
+                guard let lute else { return Performer.Passage.cut(notes, seconds: seconds) }
                 let courses = lute.courses
                 return Self.alone(notes, seconds: seconds, courses: courses.count) { Performer.Lutenist.course(of: $0, among: courses) }
-            }
-            if self == .bassist {
+
+            case .bassist:
                 return Self.alone(notes, seconds: seconds, courses: Instrument.Contrabass.open.count) { Performer.Bassist.course(of: $0) }
+
+            case .cellist:
+                return try Self.bowed(notes, seconds: seconds) { notes throws(Performer.Error) in try Performer.Cellist(notes, on: Instrument.Cello()).touched }
+
+            case .violinist:
+                return try Self.bowed(notes, seconds: seconds) { notes throws(Performer.Error) in try Performer.Violinist(notes, on: Instrument.Violin()).touched }
+
+            case .trumpeter: return Performer.Passage.cut(notes, seconds: seconds, alike: true)
+            case .timpanist: return Self.drummed(notes, seconds: seconds)
             }
-            if self == .cellist {
-                return Self.bowed(notes, seconds: seconds) { Performer.Cellist($0, on: Instrument.Cello()).touched }
-            }
-            if self == .violinist {
-                return Self.bowed(notes, seconds: seconds) { Performer.Violinist($0, on: Instrument.Violin()).touched }
-            }
-            if self == .trumpeter { return Performer.Passage.cut(notes, seconds: seconds, alike: true) }
-            guard self == .timpanist else { return Performer.Passage.cut(notes, seconds: seconds) }
-            var place: [Pitch: Int] = [:]
-            var sounding: [[Performer.Note]] = []
-            for note in notes {
-                guard let pitch = note.pitch else { continue }
-                if let drum = place[pitch] {
-                    sounding[drum].append(note)
-                } else {
-                    place[pitch] = sounding.count
-                    sounding.append([note])
-                }
-            }
-            return sounding.flatMap { Performer.Passage.cut($0, seconds: seconds) }
         }
 
-        static func alone(_ notes: [Performer.Note], seconds: Double, courses: Int, of course: (Performer.Note) -> Int) -> [Performer.Passage] {
+        static func drummed(_ notes: [Performer.Note], seconds: Double) -> [Performer.Passage] {
+            var drums: [(pitch: Pitch, notes: [Performer.Note])] = []
+            for note in notes {
+                guard let pitch = note.pitch else { continue }
+                if let drum = drums.firstIndex(where: { $0.pitch == pitch }) {
+                    drums[drum].notes.append(note)
+                } else {
+                    drums.append((pitch, [note]))
+                }
+            }
+            return drums.flatMap { Performer.Passage.cut($0.notes, seconds: seconds) }
+        }
+
+        static func alone(_ notes: [Performer.Note], seconds: Double, courses: Int, of course: (Performer.Note) -> Int?) -> [Performer.Passage] {
             let byCourse = Dictionary(grouping: notes, by: course)
             return (0..<courses).flatMap { one in
                 Performer.Passage.cut(byCourse[one] ?? [], seconds: seconds, alike: true).map { passage in
@@ -69,32 +73,35 @@
         static func bowed(
             _ notes: [Performer.Note],
             seconds: Double,
-            touched: ([Performer.Note]) -> [[(start: Double, end: Double)]]
-        ) -> [Performer.Passage] {
-            Performer.Passage.cut(notes, seconds: seconds).flatMap { phrase in
-                touched(phrase.notes).enumerated().flatMap { string, spans in
+            touched: ([Performer.Note]) throws(Performer.Error) -> [[(start: Double, end: Double)]]
+        ) throws(Performer.Error) -> [Performer.Passage] {
+            var passages: [Performer.Passage] = []
+            for phrase in Performer.Passage.cut(notes, seconds: seconds) {
+                for (string, spans) in try touched(phrase.notes).enumerated() {
                     var windows: [(start: Double, end: Double)] = []
                     windows.reserveCapacity(spans.count)
                     for span in spans {
                         if let last = windows.last, span.start <= last.end + Performer.Passage.quiet {
-                            windows[windows.endIndex - 1].end = Swift.max(last.end, span.end)
+                            _ = windows.popLast()
+                            windows.append((last.start, Swift.max(last.end, span.end)))
                         } else {
                             windows.append(span)
                         }
                     }
-                    return windows.compactMap { window -> Performer.Passage? in
+                    for window in windows {
                         let from = Swift.max(window.start - Performer.Passage.lead, 0)
-                        guard from < phrase.length else { return nil }
+                        guard from < phrase.length else { continue }
                         var passage = phrase
                         passage.course = string
                         passage.from = from
                         passage.start = phrase.start + from
                         passage.settle = window.end - from
                         passage.length = Swift.min(passage.settle + Performer.Passage.ring, phrase.length - from)
-                        return passage
+                        passages.append(passage)
                     }
                 }
             }
+            return passages
         }
 
         var round: Bool { self == .bassist || self == .cellist || self == .violinist || self == .trumpeter }
@@ -107,71 +114,77 @@
             }
         }
 
-        func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Instrument.Error) -> [[Double]] {
+        func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Failure) -> [[Double]] {
             var seed = Threefry.Generator(key: Threefry.Key(seed: 7))
-            let lasting = Time.Duration.seconds(passage.length)
             let step = Time.Duration.seconds(interval / 2)
-            let settling = Time.Duration.seconds(passage.settle)
             switch self {
             case .lutenist:
-                guard let (lute, body) = lute else { return [] }
-                var sounding = try lute.sounding(on: body, every: step)
-                if let course = passage.course { sounding.still = lute.strung.map { $0.course != course } }
-                return Performer.Lutenist(passage.notes, on: lute).heard(
-                    on: sounding,
-                    lasting: lasting,
-                    keeping: 2,
-                    settling: settling,
-                    under: passage.course == nil ? 1e-10 : Performer.Passage.faint
-                )
+                guard let lute else { return [] }
+                var sounding = try Self.made { () throws(Instrument.Error) in try lute.lute.sounding(on: lute.body, every: step) }
+                if let course = passage.course { sounding.still = lute.lute.strung.map { $0.course != course } }
+                return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Lutenist(passage.notes, on: lute.lute), on: sounding) }
 
             case .bassist:
-                let bass = Instrument.Contrabass()
-                var sounding = try bass.sounding(heard: 2, every: step, using: &seed)
-                if let course = passage.course { sounding.still = sounding.strings.indices.map { $0 != course } }
-                return Performer.Bassist(passage.notes, on: bass).heard(
-                    on: sounding,
-                    lasting: lasting,
-                    keeping: 2,
-                    settling: settling,
-                    under: passage.course == nil ? 1e-10 : Performer.Passage.faint
-                )
-
-            case .timpanist:
-                return Performer.Timpanist(passage.notes).heard(lasting: lasting, every: Time.Duration.seconds(interval), using: &seed)
+                let sounding = try Self.made { () throws(Instrument.Error) in try Instrument.Contrabass().sounding(heard: 2, every: step, using: &seed) }
+                return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Bassist(passage.notes), on: passage.alone(sounding)) }
 
             case .cellist:
-                let cello = Instrument.Cello()
-                var sounding = cello.sounding(heard: 2, every: step, using: &seed)
-                if let course = passage.course { sounding.still = sounding.strings.indices.map { $0 != course } }
-                return Performer.Cellist(passage.notes, on: cello).heard(
-                    on: sounding,
-                    lasting: lasting,
-                    keeping: 2,
-                    settling: settling,
-                    under: passage.course == nil ? 1e-10 : Performer.Passage.faint,
-                    from: Time.Duration.seconds(passage.from)
-                )
+                let sounding = Instrument.Cello().sounding(heard: 2, every: step, using: &seed)
+                return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Cellist(passage.notes, on: .init()), on: passage.alone(sounding)) }
 
             case .violinist:
-                let violin = Instrument.Violin()
-                var sounding = violin.sounding(heard: 2, every: step, using: &seed)
-                if let course = passage.course { sounding.still = sounding.strings.indices.map { $0 != course } }
-                return Performer.Violinist(passage.notes, on: violin).heard(
-                    on: sounding,
-                    lasting: lasting,
-                    keeping: 2,
-                    settling: settling,
-                    under: passage.course == nil ? 1e-10 : Performer.Passage.faint,
-                    from: Time.Duration.seconds(passage.from)
-                )
+                let sounding = Instrument.Violin().sounding(heard: 2, every: step, using: &seed)
+                return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Violinist(passage.notes, on: .init()), on: passage.alone(sounding)) }
+
+            case .timpanist:
+                return try Self.played { () throws(Performer.Error) in
+                    try Performer.Timpanist(passage.notes).heard(lasting: Time.Duration.seconds(passage.length), every: Time.Duration.seconds(interval), using: &seed)
+                }
 
             case .trumpeter:
-                return [
-                    Performer.Trumpeter(passage.notes, on: Instrument.Trumpet())
-                        .heard(lasting: Time.Duration.seconds(passage.settle + 1), every: step, keeping: 2, using: &seed)
-                ]
+                return try Self.played { () throws(Performer.Error) in
+                    try [
+                        Performer.Trumpeter(passage.notes, on: Instrument.Trumpet())
+                            .heard(lasting: Time.Duration.seconds(passage.settle + 1), every: step, keeping: 2, using: &seed)
+                    ]
+                }
             }
+        }
+
+        private static func made<Value>(_ body: () throws(Instrument.Error) -> Value) throws(Failure) -> Value {
+            do throws(Instrument.Error) {
+                return try body()
+            } catch {
+                throw .instrument(error)
+            }
+        }
+
+        private static func played<Value>(_ body: () throws(Performer.Error) -> Value) throws(Failure) -> Value {
+            do throws(Performer.Error) {
+                return try body()
+            } catch {
+                throw .performer(error)
+            }
+        }
+    }
+
+    extension Performer.Passage {
+        func alone(_ sounding: Acoustics.String.Bridge) -> Acoustics.String.Bridge {
+            guard let course else { return sounding }
+            var sounding = sounding
+            sounding.still = sounding.strings.indices.map { $0 != course }
+            return sounding
+        }
+
+        func heard(by player: some Performer.Playing, on sounding: Acoustics.String.Bridge) throws(Performer.Error) -> [[Double]] {
+            try player.heard(
+                on: sounding,
+                lasting: Time.Duration.seconds(length),
+                keeping: 2,
+                settling: Time.Duration.seconds(settle),
+                under: course == nil ? 1e-10 : Self.faint,
+                from: Time.Duration.seconds(from)
+            )
         }
     }
 #endif

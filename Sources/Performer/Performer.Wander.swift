@@ -34,13 +34,13 @@ extension Performer.Wander {
 
     public func value(at time: Double, rate: Double, channel: UInt64) -> Double {
         var sum = 0.0
-        for (layer, size) in [(1.0, 2.0 / 3), (2.0, 1.0 / 3)] {
+        for (layer, offset, size) in [(1.0, 1 as UInt64, 2.0 / 3), (2.0, 2, 1.0 / 3)] {
             let along = time * rate * layer
             let whole = along.rounded(.down)
-            let index = Int(whole)
+            guard let index = Int(exactly: whole) ?? Int(exactly: whole.truncatingRemainder(dividingBy: 0x1p62)) else { return .nan }
             let eased = Easing<Double>.smootherstep(from: 0, to: 1, at: along - whole)
-            let before = draw(index, channel: channel &+ UInt64(layer))
-            let after = draw(index + 1, channel: channel &+ UInt64(layer))
+            let before = draw(index, channel: channel &+ offset)
+            let after = draw(index &+ 1, channel: channel &+ offset)
             sum += size * (before + (after - before) * eased)
         }
         return sum

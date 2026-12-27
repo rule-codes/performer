@@ -8,36 +8,35 @@ extension Performer {
             on bass: Instrument.Contrabass = .init(),
             tuned tuning: Pitch.Tuning = .standard,
             rules: Rules = .init()
-        ) {
-            self.init(rules.perform(score), on: bass, tuned: tuning)
+        ) throws(Performer.Error) {
+            try self.init(rules.perform(score), on: bass, tuned: tuning)
         }
 
-        public init(_ notes: [Note], on bass: Instrument.Contrabass = .init(), tuned tuning: Pitch.Tuning = .standard) {
+        public init(_ notes: [Note], on bass: Instrument.Contrabass = .init(), tuned tuning: Pitch.Tuning = .standard) throws(Performer.Error) {
             self.bass = bass
             let open = Instrument.Contrabass.open
-            var stops = [[Stop]](repeating: [], count: open.count)
-            var plucks = [[Pluck]](repeating: [], count: open.count)
-            let strung = notes.sorted { $0.start < $1.start }.map { note in (note: note, string: Self.course(of: note)) }
-            var ringing = Set<Int>()
-            for (index, played) in strung.enumerated() {
-                let note = played.note
-                let next = strung.dropFirst(index + 1).first { $0.string == played.string }?.note.start
-                let raised = note.pitch.map { ($0.semitones - open[played.string].semitones).approximation } ?? 0
+            var lines = open.map { (open: $0, stops: [Stop](), plucks: [Pluck](), rings: false) }
+            let strung = notes.sorted { $0.start < $1.start }.compactMap { note in Lutenist.course(of: note, among: open).map { (note: note, string: $0) } }
+            for (index, (note, string)) in strung.enumerated() where 0 <= string && string < lines.count {
+                let line = lines[string]
+                let course = Cardinal(UInt(bitPattern: string))
+                let next = strung.dropFirst(index + 1).first { $0.string == string }?.note.start
+                let raised = note.pitch.map { ($0.semitones - line.open.semitones).approximation } ?? 0
                 let stopped = note.pitch != nil && raised > 0.5
-                let place = stopped ? bass.place(raising: raised, on: Cardinal(UInt(played.string))) : Self.lying
+                let place = stopped ? bass.place(raising: raised, on: course) : Self.lying
                 let kind: Stop.Kind = note.pitch == nil ? .muting : stopped ? .pressed : .ending
                 let ending = Stop.ending(
                     start: note.start,
                     held: note.held,
                     next: next,
-                    frequency: open[played.string].frequency(in: tuning),
+                    frequency: line.open.frequency(in: tuning),
                     lead: Self.lead,
                     tail: Self.tail
                 )
-                let onto = ringing.contains(played.string)
-                if ending.lift > .zero { ringing.remove(played.string) } else { ringing.insert(played.string) }
+                let onto = line.rings
+                lines[string].rings = !(ending.lift > .zero)
                 if kind != .ending || ending.lift > .zero {
-                    stops[played.string].append(
+                    lines[string].stops.append(
                         Stop(
                             kind,
                             arrive: note.start - (onto ? Stop.pace.onto : 0.09),
@@ -49,7 +48,7 @@ extension Performer {
                             flat: Instrument.Contrabass.flat(at: place, centre: .zero),
                             pressed: Instrument.Contrabass.pressed(at: place),
                             touch: Self.touch,
-                            laid: bass.laid(at: place, on: Cardinal(UInt(played.string)))
+                            laid: bass.laid(at: place, on: course)
                         )
                     )
                 }
@@ -58,8 +57,8 @@ extension Performer {
                     ? -Instrument.Contrabass.clearance(at: place).underlying * Self.hand.underlying
                         / (bass.length.underlying - place.underlying)
                     : 0
-                plucks[played.string].append(
-                    Pluck(
+                lines[string].plucks.append(
+                    try Pluck(
                         at: note.start,
                         depth: Self.depth * note.strength,
                         rest: Space.Physical.metres(sag),
@@ -68,8 +67,8 @@ extension Performer {
                 )
             }
             self.hands = Hands(
-                stops: stops,
-                plucks: plucks,
+                stops: lines.map(\.stops),
+                plucks: lines.map(\.plucks),
                 tips: open.map { _ in bass.fingertip(at: bass.length - Self.hand, centre: .init(up: Self.away)) }
             )
         }
@@ -77,9 +76,8 @@ extension Performer {
 }
 
 extension Performer.Bassist {
-    package static func course(of note: Performer.Note) -> Int {
-        let open = Instrument.Contrabass.open
-        return note.pitch.map { pitch in open.lastIndex { $0 <= pitch } ?? 0 } ?? open.endIndex - 1
+    package static func course(of note: Performer.Note) -> Int? {
+        Performer.Lutenist.course(of: note, among: Instrument.Contrabass.open)
     }
 
     public static let hand = Space.Physical.metres(0.20)

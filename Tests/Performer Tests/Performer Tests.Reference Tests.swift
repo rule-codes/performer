@@ -14,10 +14,10 @@ extension `Performer Tests` {
 extension `Performer Tests`.Reference {
     static let interval = 1 / 96_000.0
 
-    static func bass(_ bass: Instrument.Contrabass) throws(Instrument.Error) -> [Float] {
+    static func bass(_ bass: Instrument.Contrabass) throws -> [Float] {
         var generator = `Performer Tests`.Seeded(state: 7)
         var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
-        let player = Performer.Bassist(
+        let player = try Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],
             on: bass
         )
@@ -39,7 +39,7 @@ extension `Performer Tests`.Reference {
         }
     }()
 
-    static func lute(_ lute: Instrument.Lute, on resonance: Instrument.Resonance) throws(Instrument.Error) -> [Float] {
+    static func lute(_ lute: Instrument.Lute, on resonance: Instrument.Resonance) throws -> [Float] {
         let played: [(at: Double, key: Double)] = [
             (0.221, 55), (0.700, 57), (1.031, 58), (1.231, 60), (1.381, 62), (1.501, 63),
             (1.641, 65), (1.761, 67), (1.916, 69), (2.061, 70), (2.321, 53), (2.411, 60),
@@ -55,7 +55,7 @@ extension `Performer Tests`.Reference {
             )
         }
         var sounding = try lute.sounding(on: resonance, every: Time.Duration.seconds(Self.interval))
-        let player = Performer.Lutenist(notes, on: lute)
+        let player = try Performer.Lutenist(notes, on: lute)
         let total = Int(3.0 / Self.interval)
         var out = [Float](repeating: 0, count: (total / 2 + 1) * 2)
         for step in (0..<total) {
@@ -69,7 +69,7 @@ extension `Performer Tests`.Reference {
         return out
     }
 
-    @Test func `With physical losses both references render, finite and sounding`() throws(Instrument.Error) {
+    @Test func `With physical losses both references render, finite and sounding`() throws {
         let bass = try Self.bass(Instrument.Contrabass(ringing: .physical))
         let lute = try Self.lute(Instrument.Lute(ringing: .physical), on: Self.resonance)
         for samples in [bass, lute] {
@@ -82,7 +82,7 @@ extension `Performer Tests`.Reference {
     func `After the last note the hand leaves without a sound`(bass: Instrument.Contrabass) throws {
         var generator = `Performer Tests`.Seeded(state: 7)
         var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
-        let player = Performer.Bassist(
+        let player = try Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],
             on: bass
         )

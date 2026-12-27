@@ -76,6 +76,6 @@ extension Performer.Note {
 }
 
 extension Performer.Note: Performer.Score {
-    public var body: Never { fatalError("a note lays itself") }
+    public var body: Self { self }
     public func lay(into sheet: inout Performer.Sheet) { sheet.notes.append(self) }
 }

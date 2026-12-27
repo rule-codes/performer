@@ -11,9 +11,9 @@ extension `Performer Tests` {
 extension `Performer Tests`.Trumpeter {
     static let rate = 48_000.0
 
-    static func heard(_ notes: [Performer.Note], lasting: Double) -> [Double] {
+    static func heard(_ notes: [Performer.Note], lasting: Double) throws -> [Double] {
         var generator = `Performer Tests`.Seeded(state: 7)
-        return Performer.Trumpeter(notes, on: Instrument.Trumpet()).heard(
+        return try Performer.Trumpeter(notes, on: Instrument.Trumpet()).heard(
             lasting: Time.Duration.seconds(lasting),
             every: Time.Duration.seconds(1 / (2 * rate)),
             keeping: 2,
@@ -38,7 +38,7 @@ extension `Performer Tests`.Trumpeter {
     @Test func `A call of short notes and a long one sounds every note at its time, in tune, with silence between`() throws {
         let low = Pitch(.g, octave: 4)
         let high = Pitch(.c, octave: 5)
-        let sound = Self.heard(
+        let sound = try Self.heard(
             [
                 .init(at: 0.1, pitch: low, strength: 0.6, held: 0.12),
                 .init(at: 0.3, pitch: low, strength: 0.6, held: 0.12),
@@ -76,11 +76,11 @@ extension `Performer Tests`.Trumpeter {
         #expect(tied[1].tongue == .slurred)
     }
 
-    @Test func `A swell grows in the middle of the note, and a strong note is louder than a weak one`() {
+    @Test func `A swell grows in the middle of the note, and a strong note is louder than a weak one`() throws {
         let note = Performer.Note(at: 0.05, pitch: Pitch(.g, octave: 4), strength: 0.3, held: 0.6)
-        let plain = Self.heard([note], lasting: 0.7)
-        let swollen = Self.heard([note.swell(0.4)], lasting: 0.7)
-        let strong = Self.heard([note.strength(0.8)], lasting: 0.7)
+        let plain = try Self.heard([note], lasting: 0.7)
+        let swollen = try Self.heard([note.swell(0.4)], lasting: 0.7)
+        let strong = try Self.heard([note.strength(0.8)], lasting: 0.7)
         #expect(Self.level(swollen, 0.3, 0.4) > Self.level(plain, 0.3, 0.4) + 4)
         #expect(Self.level(strong, 0.3, 0.4) > Self.level(plain, 0.3, 0.4) + 8)
     }

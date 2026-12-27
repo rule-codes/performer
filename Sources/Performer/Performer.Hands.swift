@@ -18,7 +18,7 @@ extension Performer {
 
 extension Performer.Hands {
     public func play(_ sounding: inout Acoustics.String.Bridge, at time: Time.Duration.Value<Double>) {
-        for string in sounding.strings.indices.prefix(stops.count) {
+        for string in stops.indices where string < sounding.strings.count && string < plucks.count && string < tips.count {
             let pluck = plucks[string].last(where: { $0.near(at: time) })
             if sounding.strings[string].fingers.isEmpty, pluck == nil, !stops[string].contains(where: { $0.near(at: time) }) { continue }
             sounding.strings[string].fingers.removeAll(keepingCapacity: true)

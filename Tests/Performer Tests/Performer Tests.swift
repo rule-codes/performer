@@ -25,8 +25,8 @@ extension `Performer Tests` {
 }
 
 extension `Performer Tests`.Pluck {
-    @Test func `The tip starts clear of the string, has carried it the depth by the note, and only then lifts`() {
-        let pluck = Performer.Pluck(at: 2, depth: 0.004, rest: -0.001, radius: 0.007)
+    @Test func `The tip starts clear of the string, has carried it the depth by the note, and only then lifts`() throws {
+        let pluck = try Performer.Pluck(at: 2, depth: 0.004, rest: -0.001, radius: 0.007)
         let start = pluck.centre(at: 2 - Performer.Pluck.lead)
         #expect(start.across == -Performer.Pluck.beside)
         #expect(start.up == -0.001 + Performer.Pluck.ride)
@@ -39,8 +39,8 @@ extension `Performer Tests`.Pluck {
         #expect(pluck.near(at: 1.95) && !pluck.near(at: 1.93) && !pluck.near(at: 2.07))
     }
 
-    @Test func `The tip comes to rest against the string before it draws it`() {
-        let pluck = Performer.Pluck(at: 2, depth: 0.004, rest: -0.001, radius: 0.007)
+    @Test func `The tip comes to rest against the string before it draws it`() throws {
+        let pluck = try Performer.Pluck(at: 2, depth: 0.004, rest: -0.001, radius: 0.007)
         let touch = pluck.time - Performer.Pluck.lead + Performer.Pluck.approach
         let centre = pluck.centre(at: touch)
         let reach =
@@ -51,17 +51,17 @@ extension `Performer Tests`.Pluck {
         #expect(pluck.speed(at: touch + 0.004).across > .zero)
     }
 
-    @Test func `Every strength over none draws the string, a harder note further, the second string of a course too`() {
+    @Test func `Every strength over none draws the string, a harder note further, the second string of a course too`() throws {
         let lute = Instrument.Lute()
-        func drawn(_ strength: Double) -> [Double] {
-            let player = Performer.Lutenist([.init(at: 1, pitch: Pitch(semitones: 31), strength: strength, held: 0.3)], on: lute)
+        func drawn(_ strength: Double) throws -> [Double] {
+            let player = try Performer.Lutenist([.init(at: 1, pitch: Pitch(semitones: 31), strength: strength, held: 0.3)], on: lute)
             return player.hands.plucks.compactMap(\.first).map { pluck in
                 let touch = pluck.time - Performer.Pluck.lead + Performer.Pluck.approach
                 let end = pluck.time - Performer.Pluck.hold
                 return (pluck.centre(at: end).across - pluck.centre(at: touch).across).underlying
             }
         }
-        let draws = [0.05, 0.1, 0.2, 0.27, 0.34, 0.5, 1].map(drawn)
+        let draws = try [0.05, 0.1, 0.2, 0.27, 0.34, 0.5, 1].map(drawn)
         for (soft, hard) in zip(draws, draws.dropFirst()) {
             #expect(soft.count == 2 && hard.count == 2)
             #expect(zip(soft, hard).allSatisfy { $0 > 0 && $0 < $1 })
@@ -69,8 +69,8 @@ extension `Performer Tests`.Pluck {
         #expect(abs(draws[0][0] - 0.05 * Performer.Lutenist.depth.underlying) < 1e-12)
     }
 
-    @Test func `The tip's speed is the slope of its path`() {
-        let pluck = Performer.Pluck(at: 2, depth: 0.004, radius: 0.007)
+    @Test func `The tip's speed is the slope of its path`() throws {
+        let pluck = try Performer.Pluck(at: 2, depth: 0.004, radius: 0.007)
         for time in [1.945, 1.96, 1.975, 1.99, 1.999, 2.003, 2.03] {
             let before = pluck.centre(at: Time.Duration.seconds(time - 1e-6))
             let after = pluck.centre(at: Time.Duration.seconds(time + 1e-6))
@@ -173,7 +173,7 @@ extension `Performer Tests`.Bassist {
         let interval = 1 / 96_000.0
         var generator = `Performer Tests`.Seeded(state: 7)
         var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(interval), using: &generator)
-        let player = Performer.Bassist(
+        let player = try Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],
             on: bass
         )
@@ -204,7 +204,7 @@ extension `Performer Tests`.Bassist {
         let bass = Instrument.Contrabass()
         var generator = `Performer Tests`.Seeded(state: 7)
         var sounding = try bass.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
-        let player = Performer.Bassist(
+        let player = try Performer.Bassist(
             [.init(at: 0.12, pitch: Pitch(semitones: 36), strength: 0.8, held: 0.12)],
             on: bass
         )
@@ -236,7 +236,7 @@ extension `Performer Tests`.Bassist {
         let bass = Instrument.Contrabass()
         var generator = `Performer Tests`.Seeded(state: 7)
         var sounding = try bass.sounding(heard: 1, every: 1 / 96_000.0, using: &generator)
-        let player = Performer.Bassist(
+        let player = try Performer.Bassist(
             [
                 .init(at: 1, pitch: Pitch(semitones: 24), strength: 0.5, held: 0.3),
                 .init(at: 2, pitch: Pitch(semitones: 31), strength: 0.5, held: 0.3),
@@ -264,7 +264,7 @@ extension `Performer Tests`.Bassist {
         var generator = `Performer Tests`.Seeded(state: 7)
         var bare = try bass.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
         var held = bare
-        let player = Performer.Bassist(
+        let player = try Performer.Bassist(
             [.init(at: 0.06, pitch: Pitch(semitones: 36), strength: 0.8, held: 0.1)],
             on: bass
         )
@@ -293,14 +293,14 @@ extension `Performer Tests` {
 }
 
 extension `Performer Tests`.Lutenist {
-    @Test func `A note goes to the highest course that reaches it, and both strings of that course are plucked`() throws(Instrument.Error) {
+    @Test func `A note goes to the highest course that reaches it, and both strings of that course are plucked`() throws {
         let lute = Instrument.Lute()
         var sounding = try lute.sounding(
             on: `Performer Tests`.Reference.resonance,
             heard: [Vector(x: 0, y: 0, z: 1)],
             every: 1 / 96_000.0
         )
-        let player = Performer.Lutenist(
+        let player = try Performer.Lutenist(
             [
                 .init(at: 1, pitch: Pitch(semitones: 31), strength: 0.5, held: 0.3),
                 .init(at: 2, pitch: Pitch(semitones: 47), strength: 0.5, held: 0.3),
@@ -321,9 +321,9 @@ extension `Performer Tests`.Lutenist {
         #expect(plucked(at: 1.5).isEmpty)
     }
 
-    @Test func `A note rings until the next on its course is plucked, whose finger comes down as it is`() throws(Instrument.Error) {
+    @Test func `A note rings until the next on its course is plucked, whose finger comes down as it is`() throws {
         let lute = Instrument.Lute()
-        let player = Performer.Lutenist(
+        let player = try Performer.Lutenist(
             [
                 .init(at: 1, pitch: Pitch(semitones: 56), strength: 0.5, held: 0.8),
                 .init(at: 1.15, pitch: Pitch(semitones: 58), strength: 0.5, held: 0.8),

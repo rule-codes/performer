@@ -10,7 +10,7 @@ extension `Performer Tests`.Playing {
     @Test func `A part heard in one call equals the same performance stepped by hand`() throws {
         let bass = Instrument.Contrabass()
         let interval = 1 / 96_000.0
-        let player = Performer.Bassist([.init(at: 0.02, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.05)], on: bass)
+        let player = try Performer.Bassist([.init(at: 0.02, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.05)], on: bass)
         var first = `Performer Tests`.Seeded(state: 7)
         var second = `Performer Tests`.Seeded(state: 7)
         var third = `Performer Tests`.Seeded(state: 7)
@@ -76,11 +76,11 @@ extension `Performer Tests`.Timpanist {
         #expect(player.strokes[1].map(\.time) == [0.5])
     }
 
-    @Test func `The drum is silent before its stroke and louder for a harder one`() {
-        func loudest(_ strength: Double) -> (before: Double, after: Double) {
+    @Test func `The drum is silent before its stroke and louder for a harder one`() throws {
+        func loudest(_ strength: Double) throws -> (before: Double, after: Double) {
             var generator = `Performer Tests`.Seeded(state: 3)
             let player = Performer.Timpanist([.init(at: 0.05, pitch: Pitch(.a, octave: 2), strength: strength, held: 0)])
-            let heard = player.heard(lasting: 0.15, every: Time.Duration.seconds(1 / 48_000.0), below: 1_500, using: &generator)
+            let heard = try player.heard(lasting: 0.15, every: Time.Duration.seconds(1 / 48_000.0), below: 1_500, using: &generator)
             #expect(heard.count == 2)
             let split = 2_400
             return (
@@ -88,8 +88,8 @@ extension `Performer Tests`.Timpanist {
                 heard.map { $0.dropFirst(split).map(abs).max() ?? 0 }.max() ?? 0
             )
         }
-        let soft = loudest(0.2)
-        let hard = loudest(0.9)
+        let soft = try loudest(0.2)
+        let hard = try loudest(0.9)
         #expect(soft.before == 0 && hard.before == 0)
         #expect(soft.after > 0)
         #expect(hard.after > 2 * soft.after)

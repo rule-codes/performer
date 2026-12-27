@@ -18,47 +18,41 @@ extension Performer.Playing {
         settling: Time.Duration.Value<Double>? = nil,
         under quiet: Double = 1e-10,
         from start: Time.Duration.Value<Double> = Time.Duration.seconds(0)
-    ) -> [[Double]] {
+    ) throws(Performer.Error) -> [[Double]] {
         var sounding = sounding
         let interval = sounding.body.interval.underlying
-        let keep = Swift.max(Int(bitPattern: keep), 1)
-        let steps = Swift.max(Int((duration.underlying / interval).rounded()), 0)
-        let kept = (steps + keep - 1) / keep
-        var ears = [[Double]](repeating: [Double](repeating: 0, count: kept), count: sounding.heard.count)
-        let look = Swift.max(Int((0.025 / interval).rounded()), 1)
+        let keep = try Performer.keeping(keep)
+        let steps = try Performer.steps(lasting: duration.underlying, every: interval)
+        let kept = Performer.kept(of: steps, every: keep)
+        let look = Swift.max(try Performer.counted(0.025 / interval), 1)
         let taps = keep > 1 ? Self.lowpass(keeping: keep) : [1]
         let half = taps.count / 2
-        var recent = [[Double]](repeating: [Double](repeating: 0, count: taps.count), count: ears.count)
-        func keepStep(_ step: Int, _ recent: [[Double]], into ears: inout [[Double]]) {
-            let centre = step - half
-            guard centre >= 0, centre % keep == 0, centre / keep < kept else { return }
-            for ear in ears.indices {
-                var sum = 0.0
-                for tap in taps.indices { sum += taps[tap] * recent[ear][(step - tap + taps.count * 2) % taps.count] }
-                ears[ear][centre / keep] = sum
-            }
-        }
+        var ears = sounding.heard.map { _ in Performer.Ear(keeping: kept, over: taps.count) }
         var most = 0.0
         var step = 0
         while step < steps + half {
+            var heard: [Double] = []
             if step < steps {
                 play(&sounding, at: Time.Duration.seconds(start.underlying + Double(step) * interval))
                 sounding.advance()
+                heard = sounding.heard
             }
-            let heard = step < steps ? sounding.heard : [Double](repeating: 0, count: ears.count)
-            for ear in ears.indices { recent[ear][step % taps.count] = heard[ear] }
-            keepStep(step, recent, into: &ears)
+            let centre = step - half
+            for ear in ears.indices {
+                ears[ear].hear(ear < heard.count ? heard[ear] : 0)
+                if centre >= 0, centre % keep == 0 { ears[ear].keep(through: taps) }
+            }
             step += 1
             if let settling, step < steps, step % look == 0 {
                 let energy = sounding.energy.underlying
                 most = Swift.max(most, energy)
                 if Double(step) * interval > settling.underlying, energy < quiet * most {
-                    let kept = (step + keep - 1) / keep
-                    return ears.map { Swift.Array($0.prefix(kept)) }
+                    let kept = Performer.kept(of: step, every: keep)
+                    return ears.map { $0.kept(of: kept) }
                 }
             }
         }
-        return ears
+        return ears.map(\.kept)
     }
 }
 

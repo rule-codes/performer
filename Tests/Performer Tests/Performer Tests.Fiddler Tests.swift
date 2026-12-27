@@ -20,13 +20,13 @@ extension `Performer Tests`.Fiddler {
         )
     }
 
-    @Test func `A chord spreads over the strings, and a line stays on one`() {
-        let chord = Performer.Violinist(
+    @Test func `A chord spreads over the strings, and a line stays on one`() throws {
+        let chord = try Performer.Violinist(
             [Self.note(0, 43, held: 1), Self.note(0, 50, held: 1), Self.note(0, 59, held: 1)],
             on: .init()
         )
         #expect(chord.strokes.filter { !$0.isEmpty }.count == 3)
-        let line = Performer.Violinist(
+        let line = try Performer.Violinist(
             [
                 Self.note(0, 57, held: 0.3), Self.note(0.3, 59, held: 0.3), Self.note(0.6, 60, held: 0.3),
                 Self.note(0.9, 62, held: 0.3),
@@ -37,8 +37,8 @@ extension `Performer Tests`.Fiddler {
         #expect(line.stops[2].count == 3)
     }
 
-    @Test func `Each new onset turns the bow; notes together go the same way`() {
-        let player = Performer.Cellist(
+    @Test func `Each new onset turns the bow; notes together go the same way`() throws {
+        let player = try Performer.Cellist(
             [Self.note(0, 36, held: 1), Self.note(0, 43, held: 1), Self.note(1, 45, held: 1)],
             on: .init()
         )
@@ -86,28 +86,28 @@ extension `Performer Tests`.Fiddler {
         #expect(stroke.bow(at: 2.04) == nil)
     }
 
-    @Test func `A bow speeds up over more of a low note's start than a high one's`() {
-        let low = Performer.Cellist([Self.note(0, 24, held: 1)], on: .init()).strokes.flatMap { $0 }[0]
-        let high = Performer.Cellist([Self.note(0, 60, held: 1)], on: .init()).strokes.flatMap { $0 }[0]
+    @Test func `A bow speeds up over more of a low note's start than a high one's`() throws {
+        let low = try Performer.Cellist([Self.note(0, 24, held: 1)], on: .init()).strokes.flatMap { $0 }[0]
+        let high = try Performer.Cellist([Self.note(0, 60, held: 1)], on: .init()).strokes.flatMap { $0 }[0]
         #expect(low.rise > high.rise)
     }
 
-    @Test func `Equal steps of strength are equal steps in decibels of bow speed over bow place`() {
-        func level(_ strength: Double) -> Double {
-            let stroke = Performer.Violinist([Self.note(0, 59, held: 0.3, strength: strength)], on: .init()).strokes[2][0]
+    @Test func `Equal steps of strength are equal steps in decibels of bow speed over bow place`() throws {
+        func level(_ strength: Double) throws -> Double {
+            let stroke = try Performer.Violinist([Self.note(0, 59, held: 0.3, strength: strength)], on: .init()).strokes[2][0]
             let violin = Instrument.Violin()
             let stopped = violin.place(raising: 2, on: Cardinal(UInt(2))).underlying
             let beta = (violin.length.underlying - stroke.place.underlying) / (violin.length.underlying - stopped)
             return 20 * log10(abs(stroke.speed.underlying) / beta)
         }
-        let steps = [level(0.2) - level(0), level(0.6) - level(0.4), level(1) - level(0.8)]
+        let steps = try [level(0.2) - level(0), level(0.6) - level(0.4), level(1) - level(0.8)]
         #expect(steps.allSatisfy { abs($0 - steps[0]) < 1e-9 })
-        #expect(abs(level(1) - level(0) - 20 * log10(3)) < 1e-9)
+        #expect(try abs(level(1) - level(0) - 20 * log10(3)) < 1e-9)
     }
 
-    @Test func `A note or a slur longer than the bow turns the bow on the string`() {
+    @Test func `A note or a slur longer than the bow turns the bow on the string`() throws {
         let bow = Performer.Cellist.bow.underlying
-        let long = Performer.Cellist([Self.note(0, 31, held: 4.5).vibrato(0)], on: .init()).strokes.flatMap { $0 }
+        let long = try Performer.Cellist([Self.note(0, 31, held: 4.5).vibrato(0)], on: .init()).strokes.flatMap { $0 }
         #expect(long.count > 1)
         for (before, after) in zip(long, long.dropFirst()) {
             #expect(before.into && after.from != nil && before.end == after.start)
@@ -119,7 +119,7 @@ extension `Performer Tests`.Fiddler {
             let note = Self.note(0.6 * Double(index), 33 + index, held: 0.6).vibrato(0)
             return index > 0 ? note.slurred() : note
         }
-        let slurred = Performer.Cellist(notes, on: .init()).strokes.flatMap { $0 }.sorted { $0.start < $1.start }
+        let slurred = try Performer.Cellist(notes, on: .init()).strokes.flatMap { $0 }.sorted { $0.start < $1.start }
         #expect(Set(slurred.map { $0.speed.underlying > 0 }).count == 2)
         var drawn = 0.0
         for (index, stroke) in slurred.enumerated() {
@@ -129,8 +129,8 @@ extension `Performer Tests`.Fiddler {
         }
     }
 
-    @Test func `Between joined notes on two strings the bow rolls over, already moving; a chord's notes hold`() {
-        let player = Performer.Violinist([Self.note(0.1, 55, held: 0.3), Self.note(0.4, 59, held: 0.3)], on: .init())
+    @Test func `Between joined notes on two strings the bow rolls over, already moving; a chord's notes hold`() throws {
+        let player = try Performer.Violinist([Self.note(0.1, 55, held: 0.3), Self.note(0.4, 59, held: 0.3)], on: .init())
         let first = player.strokes[1][0]
         let second = player.strokes[2][0]
         #expect(first.ending == .lifted && first.end > second.start)
@@ -138,23 +138,23 @@ extension `Performer Tests`.Fiddler {
         #expect(first.speed.underlying * second.speed.underlying < 0)
         let finger = player.stops[2][0]
         #expect(finger.down == Performer.Violinist.landing || finger.down == Performer.Stop.pace.down)
-        let chord = Performer.Violinist([Self.note(0.1, 43, held: 1), Self.note(0.4, 50, held: 0.5).vibrato(0)], on: .init())
+        let chord = try Performer.Violinist([Self.note(0.1, 43, held: 1), Self.note(0.4, 50, held: 0.5).vibrato(0)], on: .init())
         #expect(chord.strokes[0][0].end.underlying > 1)
         #expect(chord.strokes[0][0].ending == .stopped)
     }
 
-    @Test func `Two notes at the same time in two passages do not share their unrest`() {
-        let one = Performer.Violinist([Self.note(0.5, 59, held: 0.3)], on: .init()).strokes[2][0]
-        let other = Performer.Violinist([Self.note(0.5, 59, held: 0.6)], on: .init()).strokes[2][0]
+    @Test func `Two notes at the same time in two passages do not share their unrest`() throws {
+        let one = try Performer.Violinist([Self.note(0.5, 59, held: 0.3)], on: .init()).strokes[2][0]
+        let other = try Performer.Violinist([Self.note(0.5, 59, held: 0.6)], on: .init()).strokes[2][0]
         #expect(one.wander != nil && one.wander != other.wander)
     }
 
-    @Test func `A held note that shakes goes to a stopped string; a short one may take the open string`() {
-        let held = Performer.Violinist([Self.note(0, 57, held: 1)], on: .init())
+    @Test func `A held note that shakes goes to a stopped string; a short one may take the open string`() throws {
+        let held = try Performer.Violinist([Self.note(0, 57, held: 1)], on: .init())
         #expect(held.strokes[1].count == 1 && held.stops[1].first?.kind == .pressed)
-        let short = Performer.Violinist([Self.note(0, 57, held: 0.2)], on: .init())
+        let short = try Performer.Violinist([Self.note(0, 57, held: 0.2)], on: .init())
         #expect(short.strokes[2].count == 1)
-        let still = Performer.Violinist([Self.note(0, 57, held: 1).vibrato(0)], on: .init())
+        let still = try Performer.Violinist([Self.note(0, 57, held: 1).vibrato(0)], on: .init())
         #expect(still.strokes[2].count == 1)
         #expect(still.stops[2].first?.kind == .ending)
     }
@@ -192,12 +192,12 @@ extension `Performer Tests`.Fiddler {
     }
 
     @Test(.enabled(if: `Performer Tests`.optimized))
-    func `A violinist plays a line, and a held note sounds its pitch`() {
+    func `A violinist plays a line, and a held note sounds its pitch`() throws {
         let notes = [
             Self.note(0.05, 57, held: 0.4), Self.note(0.45, 59, held: 0.4),
             Self.note(0.85, 60, held: 0.8, strength: 0.8),
         ]
-        let played = Self.render(Performer.Violinist(notes, on: .init()), seconds: 2)
+        let played = try Self.render(Performer.Violinist(notes, on: .init()), seconds: 2)
         print("violin cost \(played.cost) s per s; peak \(played.samples.map(\.magnitude).max() ?? 0)")
         #expect(played.samples.allSatisfy { $0.isFinite })
         let c5 = Pitch(semitones: 60).frequency(in: .standard).underlying
@@ -206,9 +206,9 @@ extension `Performer Tests`.Fiddler {
     }
 
     @Test(.enabled(if: `Performer Tests`.optimized))
-    func `A cellist holds a chord on three strings`() {
+    func `A cellist holds a chord on three strings`() throws {
         let notes = [Self.note(0.05, 36, held: 1.5), Self.note(0.05, 43, held: 1.5), Self.note(0.05, 52, held: 1.5)]
-        let played = Self.render(Performer.Cellist(notes, on: .init()), seconds: 2)
+        let played = try Self.render(Performer.Cellist(notes, on: .init()), seconds: 2)
         print("cello cost \(played.cost) s per s; peak \(played.samples.map(\.magnitude).max() ?? 0)")
         #expect(played.samples.allSatisfy { $0.isFinite })
         #expect(played.samples.suffix(48_000).contains { $0 != 0 })
@@ -222,9 +222,9 @@ extension `Performer Tests`.Fiddler {
         }
     }
 
-    @Test func `A note plays as before unless it asks for vibrato, a slur or a swell`() {
-        let plain = Performer.Violinist(Self.line(), on: .init())
-        let asked = Performer.Violinist(
+    @Test func `A note plays as before unless it asks for vibrato, a slur or a swell`() throws {
+        let plain = try Performer.Violinist(Self.line(), on: .init())
+        let asked = try Performer.Violinist(
             Self.line { $1.vibrato(Performer.Violinist.vibrato.cents).slurred(.separate).swell(0) },
             on: .init()
         )
@@ -232,12 +232,12 @@ extension `Performer Tests`.Fiddler {
         #expect(plain.strokes.flatMap { $0 }.allSatisfy { $0.swell == nil })
     }
 
-    @Test func `A note with no vibrato keeps its finger still`() {
+    @Test func `A note with no vibrato keeps its finger still`() throws {
         var generator = `Performer Tests`.Seeded(state: 7)
         let violin = Instrument.Violin()
         var sounding = violin.sounding(heard: 1, every: Time.Duration.seconds(Self.interval), using: &generator)
-        let still = Performer.Violinist(Self.line { $1.vibrato(0) }, on: violin)
-        let trembling = Performer.Violinist(Self.line(), on: violin)
+        let still = try Performer.Violinist(Self.line { $1.vibrato(0) }, on: violin)
+        let trembling = try Performer.Violinist(Self.line(), on: violin)
         var places: (still: Set<Double>, trembling: Set<Double>) = ([], [])
         for time in stride(from: 0.75, to: 0.95, by: 0.005) {
             still.play(&sounding, at: Time.Duration.seconds(time))
@@ -249,8 +249,8 @@ extension `Performer Tests`.Fiddler {
         #expect(places.trembling.count > 10)
     }
 
-    @Test func `A slurred note carries on in the bow of the one before, without lifting or turning it`() {
-        let slurred = Performer.Violinist(Self.line { ($0 > 0 ? $1.slurred() : $1).vibrato(0) }, on: .init())
+    @Test func `A slurred note carries on in the bow of the one before, without lifting or turning it`() throws {
+        let slurred = try Performer.Violinist(Self.line { ($0 > 0 ? $1.slurred() : $1).vibrato(0) }, on: .init())
         let strokes = slurred.strokes[2]
         #expect(strokes.count == 3)
         #expect(strokes.dropLast().allSatisfy { $0.into })
@@ -270,8 +270,8 @@ extension `Performer Tests`.Fiddler {
         }
     }
 
-    @Test func `Notes that follow each other are joined by a bow that turns on the string; a rest lifts it`() {
-        let joined = Performer.Violinist(Self.line { $1.vibrato(0) }, on: .init()).strokes[2]
+    @Test func `Notes that follow each other are joined by a bow that turns on the string; a rest lifts it`() throws {
+        let joined = try Performer.Violinist(Self.line { $1.vibrato(0) }, on: .init()).strokes[2]
         #expect(joined.count == 3)
         for (before, after) in zip(joined, joined.dropFirst()) {
             #expect(before.into && after.from != nil)
@@ -284,7 +284,7 @@ extension `Performer Tests`.Fiddler {
             }
             #expect(least < 0.02)
         }
-        let apart = Performer.Violinist(
+        let apart = try Performer.Violinist(
             [Self.note(0.1, 57, held: 0.3).vibrato(0), Self.note(0.9, 59, held: 0.3).vibrato(0)],
             on: .init()
         ).strokes[2]
@@ -293,8 +293,8 @@ extension `Performer Tests`.Fiddler {
         #expect(apart[0].bow(at: Time.Duration.seconds(0.7)) == nil)
     }
 
-    @Test func `A swelling note's bow grows to its crest at the middle and falls back, at the same share of the force`() {
-        let swelled = Performer.Violinist([Self.note(0.1, 57, held: 1, strength: 0.3).swell(0.5)], on: .init())
+    @Test func `A swelling note's bow grows to its crest at the middle and falls back, at the same share of the force`() throws {
+        let swelled = try Performer.Violinist([Self.note(0.1, 57, held: 1, strength: 0.3).swell(0.5)], on: .init())
         var stroke = swelled.strokes.flatMap { $0 }[0]
         stroke.wander = nil
         guard let swell = stroke.swell else {
@@ -324,12 +324,12 @@ extension `Performer Tests`.Fiddler {
 
 extension `Performer Tests`.Fiddler {
     @Test(.enabled(if: `Performer Tests`.optimized))
-    func `A slurred, swelling line with no vibrato renders, and its held note sounds its pitch`() {
+    func `A slurred, swelling line with no vibrato renders, and its held note sounds its pitch`() throws {
         let notes = Self.line { index, note in
             let plain = note.vibrato(0)
             return index == 0 ? plain : index == 2 ? plain.slurred().held(0.9).swell(0.4) : plain.slurred()
         }
-        let played = Self.render(Performer.Violinist(notes, on: .init()), seconds: 2)
+        let played = try Self.render(Performer.Violinist(notes, on: .init()), seconds: 2)
         #expect(played.samples.allSatisfy { $0.isFinite })
         let c5 = Pitch(semitones: 60).frequency(in: .standard).underlying
         let cents = Self.cents(played.samples, from: 1.25, to: 1.85, near: c5)

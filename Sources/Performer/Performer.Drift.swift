@@ -13,12 +13,12 @@ extension Performer {
             count: Cardinal = 1_024,
             using generator: inout some RandomNumberGenerator
         ) {
-            let count = Int(bitPattern: count)
+            let count = Swift.max(Int(clamping: count), 0)
             self.beat = beat
             var series = [Time.Duration.Value<Double>](repeating: .zero, count: count)
-            for harmonic in 1...(count / 2) {
+            for harmonic in 0..<(count / 2) {
                 let phase = generator.unit() * 2 * Double.pi
-                let f = Double(harmonic)
+                let f = Double(harmonic) + 1
                 let amplitude = Double.math.pow(f, -exponent / 2)
                 for n in series.indices {
                     let angle: Double = 2 * Double.pi * f * Double(n) / Double(count) + phase
@@ -27,7 +27,9 @@ extension Performer {
             }
             let mean = series.reduce(0) { $0 + $1.underlying } / Double(count)
             let spread = (series.reduce(0) { $0 + ($1.underlying - mean) * ($1.underlying - mean) } / Double(count)).squareRoot()
-            for index in series.indices { series[index] = Time.Duration.seconds((series[index].underlying - mean) / spread * deviation.underlying) }
+            if spread > 0 {
+                for index in series.indices { series[index] = Time.Duration.seconds((series[index].underlying - mean) / spread * deviation.underlying) }
+            }
             self.deviations = series
         }
     }
@@ -43,10 +45,17 @@ extension Performer.Drift {
 
     public func deviation(at time: Time.Duration.Value<Double>) -> Time.Duration.Value<Double> {
         let along = Swift.max(time.underlying / beat.underlying, 0)
-        let low = Int(along)
-        let part = along - Double(low)
-        let a = deviations[low % deviations.count].underlying
-        let b = deviations[(low + 1) % deviations.count].underlying
+        let whole = along.rounded(.down)
+        guard let opening = deviations.first else { return .zero }
+        let count = deviations.count
+        guard let beat = Int(exactly: whole) ?? Int(exactly: whole.truncatingRemainder(dividingBy: Double(count))) else {
+            return Time.Duration.seconds(.nan)
+        }
+        let low = beat % count
+        let part = along - whole
+        let next = low + 1
+        let a = deviations[low].underlying
+        let b = (next < count ? deviations[next] : opening).underlying
         return Time.Duration.seconds(a + (b - a) * part)
     }
 }

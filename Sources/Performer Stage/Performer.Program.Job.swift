@@ -20,7 +20,7 @@
             guard rate.frequency.approximation(as: Double.self) == 48_000 else { throw .rate }
             let interval = 1.0 / 48_000
             let seconds = length.underlying
-            let count = Int((seconds * 48_000).rounded())
+            let count = Swift.max(try Self.counted(seconds * 48_000), 0)
             let played = try played(count: count, seconds: seconds, interval: interval, store: store, sound: sound)
             var seed = Threefry.Generator(key: Threefry.Key(seed: 11))
 
@@ -34,32 +34,32 @@
                 using: &seed
             )
 
+            let silence = [Double](repeating: 0, count: count)
             var indoors: [Int: [Double]] = [:]
-            var street = Signal<Float>.Bus(rate: rate, count: Cardinal(UInt(count)))
-            do throws(Signal<Float>.Error) {
-                for (cue, sound) in zip(cues, played.effects) {
-                    let gain = cue.gain * gain(cue.effect)
-                    if cue.outside {
-                        let signal = try Signal(rate: rate, channels: [sound.map { Float($0) }])
-                        let instant: Rational
-                        do throws(Rational.Error) {
-                            instant = try Rational(exactly: cue.time.underlying)
-                        } catch {
-                            preconditionFailure("an effect's time is a finite number of seconds")
-                        }
-                        street.lay(signal, at: instant, gain: Signal<Float>.Gain(gain), pan: Signal<Float>.Pan(cue.pan))
-                        continue
+            var street = Signal<Float>.Bus(rate: rate, count: Cardinal(UInt(bitPattern: count)))
+            for (cue, sound) in zip(cues, played.effects) {
+                let gain = cue.gain * gain(cue.effect)
+                if cue.outside {
+                    let signal: Signal<Float>
+                    do throws(Signal<Float>.Error) {
+                        signal = try Signal(rate: rate, channels: [sound.map { Float($0) }])
+                    } catch {
+                        throw .signal(error)
                     }
-                    let spot = Swift.min(Swift.max(Int((cue.pan.position / 0.3).rounded()), -2), 2)
-                    var channel = indoors.removeValue(forKey: spot) ?? [Double](repeating: 0, count: count)
-                    let from = Int((cue.time.underlying * 48_000).rounded())
-                    for (index, value) in sound.enumerated() where from + index >= 0 && from + index < channel.count {
-                        channel[from + index] += gain.value * value
+                    let instant: Rational
+                    do throws(Rational.Error) {
+                        instant = try Rational(exactly: cue.time.underlying)
+                    } catch {
+                        throw .performer(.uncountable)
                     }
-                    indoors[spot] = channel
+                    street.lay(signal, at: instant, gain: Signal<Float>.Gain(gain), pan: Signal<Float>.Pan(cue.pan))
+                    continue
                 }
-            } catch {
-                throw .signal(error)
+                let spot = Swift.min(Swift.max(try Self.counted(cue.pan.position / 0.3), -2), 2)
+                var channel = indoors.removeValue(forKey: spot) ?? silence
+                let from = try Self.counted(cue.time.underlying * 48_000)
+                Performer.Passage.add(sound.map { gain.value * $0 }, to: &channel, at: from)
+                indoors[spot] = channel
             }
             let inside = try await Self.heard(
                 indoors.sorted { $0.key < $1.key }.map { spot, channel in ([channel], 0.3 * Double(spot), .omni) },
@@ -75,6 +75,14 @@
                 )
             } catch {
                 throw .signal(error)
+            }
+        }
+
+        private static func counted(_ value: Double) throws(Error) -> Int {
+            do throws(Performer.Error) {
+                return try Performer.counted(value)
+            } catch {
+                throw .performer(error)
             }
         }
 
@@ -98,8 +106,8 @@
 
     extension Performer.Program where Effect: Sendable {
         private enum Job: Sendable {
-            case passage(Int, Performer.Passage)
-            case effect(Int)
+            case passage(Performer.Player, Performer.Passage)
+            case effect(Effect, UInt64)
         }
 
         private func played(
@@ -110,10 +118,10 @@
             sound: @escaping @Sendable (Effect, UInt64) -> [Double]
         ) throws(Error) -> (parts: [[[Double]]], effects: [[Double]]) {
             let lute = try strung()
-            let cut = cut(seconds: seconds, interval: interval, on: lute?.lute)
             let trials = store == nil ? [:] : try trials(on: lute, interval: interval)
+            let cut = try cut(seconds: seconds, interval: interval, on: lute?.lute)
             let sounds = try sounded(cut.jobs, on: lute, interval: interval, store: store, trials: trials, sound: sound)
-            return mixed(cut.laid, jobs: cut.jobs, sounds: sounds, count: count)
+            return try mixed(cut.laid, sounds: sounds, count: count)
         }
 
         private func strung() throws(Error) -> (lute: Instrument.Lute, body: Instrument.Resonance)? {
@@ -130,26 +138,39 @@
             seconds: Double,
             interval: Double,
             on lute: Instrument.Lute?
-        ) -> (jobs: [Job], laid: [(place: Int, passage: Performer.Passage, job: Int)]) {
-            let passages = parts.enumerated().flatMap { place, part in
-                part.player.passages(part.notes, seconds: seconds, on: lute).map { (place: place, passage: $0, cost: $0.length * part.player.cost) }
+        ) throws(Error) -> (jobs: [Job], laid: [(place: Int, passage: Performer.Passage, job: Int)]) {
+            var passages: [(place: Int, passage: Performer.Passage, player: Performer.Player, cost: Double, name: Swift.String)] = []
+            do throws(Performer.Error) {
+                for (place, part) in parts.enumerated() {
+                    for passage in try part.player.passages(part.notes, seconds: seconds, on: lute) {
+                        passages.append((place, passage, part.player, passage.length * part.player.cost, Self.name(passage, played: part.player, interval: interval)))
+                    }
+                }
+            } catch {
+                throw .performer(error)
             }
             var alike: [Swift.String: Int] = [:]
-            var first: [(place: Int, passage: Performer.Passage, cost: Double)] = []
+            var first: [Job] = []
             var laid: [(place: Int, passage: Performer.Passage, job: Int)] = []
             first.reserveCapacity(passages.count)
             laid.reserveCapacity(passages.count)
             for one in passages.sorted(by: { $0.cost > $1.cost }) {
-                let name = Self.name(one.passage, played: parts[one.place].player, interval: interval)
-                if let job = alike[name] {
+                if let job = alike[one.name] {
                     laid.append((one.place, one.passage, job))
                 } else {
-                    alike[name] = first.count
+                    alike[one.name] = first.count
                     laid.append((one.place, one.passage, first.count))
-                    first.append(one)
+                    first.append(.passage(one.player, one.passage))
                 }
             }
-            return (first.map { Job.passage($0.place, $0.passage) } + cues.indices.map { Job.effect($0) }, laid)
+            return (first + cues.enumerated().map { Job.effect($1.effect, UInt64(truncatingIfNeeded: $0)) }, laid)
+        }
+
+        private static func failed(_ failure: Performer.Player.Failure) -> Error {
+            switch failure {
+            case .instrument(let error): .instrument(error)
+            case .performer(let error): .performer(error)
+            }
         }
 
         private func trials(
@@ -167,10 +188,10 @@
                 if part.player == .bassist { trial.course = Performer.Bassist.course(of: note) }
                 if part.player == .cellist { trial.course = Performer.Cellist.strung([note]).first?.string }
                 if part.player == .violinist { trial.course = Performer.Violinist.strung([note]).first?.string }
-                do throws(Instrument.Error) {
+                do throws(Performer.Player.Failure) {
                     trials[part.player] = Self.bytes(try part.player.heard(trial, on: lute, interval: interval))
                 } catch {
-                    throw .instrument(error)
+                    throw Self.failed(error)
                 }
             }
             return trials
@@ -183,14 +204,13 @@
             store: File.Cache?,
             trials: [Performer.Player: [Byte]],
             sound: @escaping @Sendable (Effect, UInt64) -> [Double]
-        ) throws(Error) -> [Int: [[Double]]] {
+        ) throws(Error) -> [[[Double]]] {
             // SAFETY: DispatchQueue.concurrentPerform workers each write one job's sound or failure from their own thread; no await inside.
-            let done = Mutex<[Int: Result<[[Double]], Instrument.Error>]>([:])
-            DispatchQueue.concurrentPerform(iterations: jobs.count) { [parts, cues, lute, trials] index in
-                let heard: Result<[[Double]], Instrument.Error>
+            let done = Mutex([Result<[[Double]], Performer.Player.Failure>](repeating: .success([]), count: jobs.count))
+            DispatchQueue.concurrentPerform(iterations: jobs.count) { index in
+                let heard: Result<[[Double]], Performer.Player.Failure>
                 switch jobs[index] {
-                case .passage(let place, let passage):
-                    let player = parts[place].player
+                case .passage(let player, let passage):
                     var key: File.Cache.Key?
                     if store != nil, let trial = trials[player] {
                         var hasher = NIST.FIPS.`180`.SHA256.Hasher()
@@ -201,7 +221,7 @@
                     if let store, let key, let kept = store.bytes(for: key).flatMap(Self.ears) {
                         heard = .success(kept)
                     } else {
-                        do throws(Instrument.Error) {
+                        do throws(Performer.Player.Failure) {
                             let ears = try player.heard(passage, on: lute, interval: interval)
                             if let store, let key {
                                 do throws(File.Cache.Error) {
@@ -214,45 +234,38 @@
                         }
                     }
 
-                case .effect(let place): heard = .success([sound(cues[place].effect, UInt64(place))])
+                case .effect(let effect, let seed): heard = .success([sound(effect, seed)])
                 }
                 done.withLock { $0[index] = heard }
             }
 
-            let results = done.withLock { $0 }
-            var sounds: [Int: [[Double]]] = [:]
-            for index in jobs.indices {
-                guard let result = results[index] else { continue }
-                do throws(Instrument.Error) {
-                    sounds[index] = try result.get()
-                } catch {
-                    throw .instrument(error)
-                }
+            do throws(Performer.Player.Failure) {
+                return try done.withLock { $0 }.map { result throws(Performer.Player.Failure) in try result.get() }
+            } catch {
+                throw Self.failed(error)
             }
-
-            return sounds
         }
 
         private func mixed(
             _ laid: [(place: Int, passage: Performer.Passage, job: Int)],
-            jobs: [Job],
-            sounds: [Int: [[Double]]],
+            sounds: [[[Double]]],
             count: Int
-        ) -> (parts: [[[Double]]], effects: [[Double]]) {
-            var heard = [[[Double]]](repeating: [[Double]](repeating: [Double](repeating: 0, count: count), count: 2), count: parts.count)
-            var effects = [[Double]](repeating: [], count: cues.count)
-            for one in laid {
-                guard let ears = sounds[one.job] else { continue }
-                one.passage.lay(ears, on: &heard[one.place], hertz: 48_000)
+        ) throws(Error) -> (parts: [[[Double]]], effects: [[Double]]) {
+            let silence = [Double](repeating: 0, count: count)
+            var heard = parts.map { _ in [silence, silence] }
+            for (place, passage, job) in laid where 0 <= job && job < sounds.count && 0 <= place && place < heard.count {
+                do throws(Performer.Error) {
+                    try passage.lay(sounds[job], on: &heard[place], hertz: 48_000)
+                } catch {
+                    throw .performer(error)
+                }
             }
-            for (index, job) in jobs.enumerated() {
-                guard case .effect(let place) = job, let ears = sounds[index] else { continue }
-                effects[place] = ears[0]
-            }
-            for (place, part) in parts.enumerated() where part.player.round {
-                heard[place] = [zip(heard[place][0], heard[place][1]).map { $0 + $1 }]
-            }
-            return (heard, effects)
+            return (
+                zip(parts, heard).map { part, ears in
+                    part.player.round ? [ears.reduce(silence) { sum, ear in zip(sum, ear).map { $0 + $1 } }] : ears
+                },
+                sounds.suffix(cues.count).map { $0.flatMap { $0 } }
+            )
         }
     }
 
@@ -263,7 +276,7 @@
 
         static func bytes(_ ears: [[Double]]) -> [Byte] {
             var bytes: [Byte] = []
-            bytes.reserveCapacity(8 + ears.reduce(0) { $0 + 8 + 8 * $1.count })
+            bytes.reserveCapacity(ears.reduce(8) { $0 &+ 8 &+ 8 &* $1.count })
             func add(_ value: UInt64) {
                 for shift in (0..<8) { bytes.append(Byte(bitPattern: UInt8(truncatingIfNeeded: value >> UInt64(8 * shift)))) }
             }

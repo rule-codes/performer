@@ -17,5 +17,5 @@ extension Performer.Score {
 }
 
 extension Never: Performer.Score {
-    public var body: Never { fatalError("a piece with no body has none to read") }
+    public var body: Never { self }
 }

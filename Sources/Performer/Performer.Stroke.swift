@@ -41,26 +41,26 @@ extension Performer.Stroke {
     func drawing(at time: Double) -> (speed: Velocity.Value<Double>, force: Force.Value<Double>) {
         var drawn = (speed: speed, force: force)
         if let swell {
-            let over = swelling ?? start...end
-            let along = Swift.min(Swift.max((time - over.lowerBound.underlying) / (over.upperBound - over.lowerBound).underlying, 0), 1)
+            let from = (swelling?.lowerBound ?? start).underlying
+            let to = (swelling?.upperBound ?? end).underlying
+            let along = Swift.min(Swift.max((time - from) / (to - from), 0), 1)
             let rise = Double.math.sin(Double.pi * along)
             drawn = (speed + (swell.speed - speed) * rise, force + (swell.force - force) * rise)
         }
         guard let wander else { return drawn }
         let rate = Self.unrest.rate
         let faster = 1 + Self.unrest.speed * wander.value(at: time, rate: rate, channel: 1)
-        let harder = faster / away(at: time) * (1 + Self.unrest.force * wander.value(at: time, rate: rate, channel: 2))
+        let harder = faster / Self.away(at: time, by: wander) * (1 + Self.unrest.force * wander.value(at: time, rate: rate, channel: 2))
         return (drawn.speed * faster, drawn.force * harder)
     }
 
-    func away(at time: Double) -> Double {
-        guard let wander else { return 1 }
-        return 1 + Self.unrest.place * wander.value(at: time, rate: Self.unrest.rate, channel: 3)
+    private static func away(at time: Double, by wander: Performer.Wander) -> Double {
+        1 + unrest.place * wander.value(at: time, rate: unrest.rate, channel: 3)
     }
 
-    func touching(at time: Double, bridge length: Double) -> Space::Space.Length<Space.Physical, Double> {
-        guard wander != nil else { return place }
-        return Space.Physical.metres(length - (length - place.underlying) * away(at: time))
+    package func touching(at time: Double, bridge length: Double) -> Space::Space.Length<Space.Physical, Double> {
+        guard let wander else { return place }
+        return Space.Physical.metres(length - (length - place.underlying) * Self.away(at: time, by: wander))
     }
 
     static func pressing(_ share: Double) -> Double { standing + (1 - standing) * share.magnitude }

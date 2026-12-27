@@ -7,7 +7,7 @@ extension Performer {
 }
 
 extension Performer.Phrase {
-    public var body: Never { fatalError("a phrase lays its notes") }
+    public var body: Self { self }
 
     public func lay(into sheet: inout Performer.Sheet) {
         let start = sheet.notes.endIndex

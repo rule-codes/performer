@@ -7,7 +7,7 @@ extension Performer {
 }
 
 extension Performer.Each {
-    public var body: Never { fatalError("each lays its elements") }
+    public var body: Self { self }
 
     public func lay(into sheet: inout Performer.Sheet) {
         for element in elements { element.lay(into: &sheet) }

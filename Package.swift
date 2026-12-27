@@ -68,6 +68,7 @@ let package = Package(
             name: "Performer Tests",
             dependencies: [
                 .target(name: "Performer"),
+                .product(name: "Pair", package: "pair"),
                 .product(name: "Rational", package: "rational"),
                 .product(name: "Signal", package: "signal"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),

@@ -112,3 +112,64 @@ extension `Performer Tests`.Rules {
         #expect(Performer.Rules.none.perform(Performer.Sheet(notes)).map(\.start) == notes.map(\.start))
     }
 }
+
+extension `Performer Tests`.Rules {
+    static func together(_ starts: [Double], pitch: Pitch? = Pitch(semitones: 48)) -> [Performer.Note] {
+        starts.map { .init(at: Time.Duration.seconds($0), pitch: pitch, strength: 0.5, held: 0.7) }
+    }
+
+    @Test func `A sheet with no notes is performed as none`() {
+        #expect(Performer.Rules().perform(Performer.Sheet()).isEmpty)
+    }
+
+    @Test func `A thump keeps its strength and its time where a pitch would not`() {
+        let rules = Performer.Rules(phrase: 0, high: 1, contrast: 1, ritard: 0)
+        let thumps = Self.together([0, 0.2, 0.4], pitch: nil)
+        #expect(rules.perform(Performer.Sheet(thumps)) == thumps)
+    }
+
+    @Test func `Duration contrast fades in from 30 ms to its deepest at 200, and is gone at 600`() {
+        let rules = Performer.Rules(phrase: 0, high: 0, contrast: 1, ritard: 0)
+        for (every, points) in [(0.02, 0.0), (0.03, 0), (0.115, -5.5), (0.2, -11), (0.3, -9), (0.4, -7), (0.5, -3.5), (0.6, 0), (0.65, 0)] {
+            let played = rules.perform(Performer.Sheet(Self.run([48, 48], every: every)))
+            #expect(abs(Self.decibels(played[0].strength, over: 0.5) - 0.075 * points) < 1e-9)
+        }
+    }
+
+    @Test func `A phrase of one note is left as written, and one whose notes come together starts slowly`() {
+        let rules = Performer.Rules(phrase: 1.5, high: 0, contrast: 0, ritard: 0)
+        var sheet = Performer.Sheet(Self.together([0, 1]))
+        let written = rules.perform(sheet)
+        sheet.phrases = [0..<1]
+        #expect(rules.perform(sheet) == written)
+        sheet.notes = Self.together([1, 1])
+        sheet.phrases = [0..<2]
+        let chord = rules.perform(sheet)
+        #expect(chord.allSatisfy { abs(Self.decibels($0.strength, over: 0.5) + 0.75) < 1e-9 })
+        #expect(chord[0].start == 1 && chord[1].start == 1)
+        #expect(chord[0].held == 0.7)
+        #expect(abs(chord[1].held.underlying - 0.7 * 1.15) < 1e-12)
+    }
+
+    @Test func `A phrase that turns at its very end only quickens up to it`() {
+        let rules = Performer.Rules(phrase: 1, turn: 1, high: 0, contrast: 0, ritard: 0)
+        var sheet = Performer.Sheet(Self.together([0, 1, 2]))
+        sheet.phrases = [0..<3]
+        let played = rules.perform(sheet)
+        #expect(abs(played[1].start.underlying - 1.1) < 1e-12)
+        #expect(abs(played[2].start.underlying - 2.125) < 1e-12)
+        #expect(abs(played[2].held.underlying - 0.7 * 1.2) < 1e-12)
+        #expect(played[2].strength == 0.5)
+    }
+
+    @Test func `Notes that all come together are not slowed at the end`() {
+        let rules = Performer.Rules(phrase: 0, high: 0, contrast: 0, ritard: 1)
+        let chord = Self.together([1, 1, 1])
+        #expect(rules.perform(Performer.Sheet(chord)) == chord)
+    }
+
+    @Test func `One note alone is not slowed at the end`() {
+        let rules = Performer.Rules(phrase: 0, high: 0, contrast: 0, ritard: 1)
+        #expect(rules.perform(Performer.Sheet(Self.together([1]))) == Self.together([1]))
+    }
+}

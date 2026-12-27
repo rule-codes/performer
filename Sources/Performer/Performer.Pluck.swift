@@ -4,15 +4,15 @@ extension Performer {
         public var time: Time.Duration.Value<Double>
         public var depth: Space::Space.Length<Space.Physical, Double>
         public var rest: Space::Space.Length<Space.Physical, Double>
-        public var radius: Space::Space.Length<Space.Physical, Double>
+        public let radius: Space::Space.Length<Space.Physical, Double>
 
         public init(
             at time: Time.Duration.Value<Double>,
             depth: Space::Space.Length<Space.Physical, Double>,
             rest: Space::Space.Length<Space.Physical, Double> = .zero,
             radius: Space::Space.Length<Space.Physical, Double>
-        ) {
-            precondition(radius > Self.ride, "the tip must reach down to the string")
+        ) throws(Performer.Error) {
+            guard radius > Self.ride else { throw .unreachable }
             self.time = time
             self.depth = depth
             self.rest = rest

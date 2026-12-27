@@ -2,7 +2,7 @@ public import Pair
 
 extension Pair: Performer.Score where First: Performer.Score, Second: Performer.Score {
 
-    public var body: Never { fatalError("a pair lays its parts") }
+    public var body: Self { self }
 
     public func lay(into sheet: inout Performer.Sheet) {
         first.lay(into: &sheet)
