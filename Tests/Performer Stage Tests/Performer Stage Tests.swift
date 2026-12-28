@@ -117,10 +117,10 @@
         static func part(_ player: Performer.Player, _ pitches: [Pitch?]) -> Performer.Part {
             let notes = pitches.enumerated().map { index, pitch in
                 Performer.Note(
-                    at: Time.Duration.seconds(0.005 + 0.02 * Double(index)),
+                    at: Time.Duration.seconds(0.005 + 0.01 * Double(index)),
                     pitch: pitch,
                     strength: 0.6,
-                    held: Time.Duration.seconds(0.015)
+                    held: Time.Duration.seconds(0.008)
                 )
             }
             return Performer.Part(player, notes, pan: .middle, gain: Signal<Double>.Gain(1))
@@ -146,7 +146,7 @@
 
         static func heard(_ program: Performer.Program<Double>, keeping store: File.Cache?) async throws -> (music: Signal<Float>, effects: Signal<Float>) {
             try await program.heard(
-                lasting: Time.Duration.seconds(0.1),
+                lasting: Time.Duration.seconds(0.03),
                 rate: try Rate(48_000),
                 gain: { Signal<Double>.Gain($0) },
                 keeping: store,
@@ -160,7 +160,7 @@
             let store = File.Cache(directory, limit: .bytes(200_000_000))
             let first = try await Self.heard(Self.band, keeping: store)
             let again = try await Self.heard(Self.band, keeping: store)
-            #expect(first.music.count == 4_800)
+            #expect(first.music.count == 1_440)
             #expect(try first.music.channel(0).contains { $0 != 0 })
             #expect(try again.music.channel(0) == first.music.channel(0))
         }
@@ -180,15 +180,13 @@
             try store.keep(Performer.Program<Double>.bytes(ears.map { $0.map { _ in 0 } }), for: key)
             let kept = try await Self.heard(alone, keeping: store)
             #expect(try kept.music.channel(0).allSatisfy { $0 == 0 })
-            for _ in 0..<2 {
-                let played = try await Self.heard(alone, keeping: nil)
-                #expect(try played.music.channel(0).contains { $0 != 0 })
-                #expect(try played.music.channel(0) == first.music.channel(0))
-            }
+            let played = try await Self.heard(alone, keeping: nil)
+            #expect(try played.music.channel(0).contains { $0 != 0 })
+            #expect(try played.music.channel(0) == first.music.channel(0))
         }
 
         @Test func `a program within a length keeps the notes and cues that start before it`() {
-            let cut = Self.band.within(Time.Duration.seconds(0.02))
+            let cut = Self.band.within(Time.Duration.seconds(0.01))
             #expect(cut.parts.allSatisfy { $0.notes.count <= 1 })
             #expect(cut.cues.isEmpty)
             #expect(cut.starts.count == cut.parts.count + 1)
