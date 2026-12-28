@@ -84,6 +84,7 @@
             let early = try await Self.heard([], [Performer.Cue(1, at: Time.Duration.seconds(-1.0 / 48_000), gain: 1)], sound: [5, 1])
             let late = try await Self.heard([], [Performer.Cue(1, at: 0, gain: 1)], sound: [1])
             #expect(try early.effects.channel(0) == late.effects.channel(0))
+            #expect(try late.effects.channel(0).contains { $0.magnitude > 0.01 })
         }
 
         @Test func `a note without a time opens a passage of its own`() {
@@ -127,6 +128,11 @@
             #expect(try Performer.Player.violinist.passages(notes, seconds: 0.3).map(\.course) == [1])
         }
 
+        @Test func `a string touched just as its phrase ends is left out`() throws {
+            let passages = try Performer.Player.bowed([Self.note(0)], seconds: 1) { _ in [[(start: 0, end: 0.1)], [(start: 1.5, end: 2)]] }
+            #expect(passages.map(\.course) == [0])
+        }
+
         @Test func `bytes with too many ears, or with a rest, are refused`() {
             #expect(Program.ears([]) == nil)
             #expect(Program.ears(Program.bytes([[Double]](repeating: [1], count: 16)))?.count == 16)
@@ -146,18 +152,20 @@
             try Data([1]).write(to: file)
             defer { try? FileManager.default.removeItem(at: file) }
             let store = File.Cache(try File.Directory(validating: file.path), limit: .bytes(1_000))
-            let drum = Performer.Part(.timpanist, [Self.note(0)], pan: .middle, gain: 1)
+            let lute = Performer.Part(.lutenist, [Self.note(0.003)], pan: .middle, gain: 1)
             let mute = Performer.Part(.timpanist, [Self.note(0, pitch: nil)], pan: .middle, gain: 1)
             func music(_ part: Performer.Part, keeping store: File.Cache?) async throws -> [Float] {
                 try await Program(parts: [part], cues: []).heard(
-                    lasting: Time.Duration.seconds(0.01),
+                    lasting: Time.Duration.seconds(0.02),
                     rate: try Rate(48_000),
                     gain: { Signal<Double>.Gain($0) },
                     keeping: store,
                     sound: { _, _ in [] }
                 ).music.samples
             }
-            #expect(try await music(drum, keeping: store) == music(drum, keeping: nil))
+            let played = try await music(lute, keeping: nil)
+            #expect(played.contains { $0 != 0 })
+            #expect(try await music(lute, keeping: store) == played)
             #expect(try await music(mute, keeping: store).allSatisfy { $0 == 0 })
             var loud = Self.note(0)
             loud.strength = .nan

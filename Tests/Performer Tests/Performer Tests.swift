@@ -247,6 +247,28 @@ extension `Performer Tests`.Bassist {
 }
 
 extension `Performer Tests`.Bassist {
+    @Test func `A note rings until the next on its own string, whose finger comes from it, and not until one on another`() throws {
+        func note(_ start: Double, _ semitones: Int?) -> Performer.Note {
+            .init(at: Time.Duration.seconds(start), pitch: semitones.map { Pitch(semitones: Integer($0)) }, strength: 0.5, held: 0.8)
+        }
+        let stops = try Performer.Bassist([note(1, 24), note(1.1, 31), note(1.2, 23)]).hands.stops
+        #expect(stops[1].map(\.release) == [1.2, Time.Duration.seconds(1.2 + 0.8)])
+        #expect(stops[1].map(\.lift).first == .zero && stops[1].map(\.leave).first == 1.2)
+        #expect(stops[3].map(\.release) == [Time.Duration.seconds(1.1 + 0.8)])
+    }
+
+    @Test func `A finger presses a stopped note, ends an open one and mutes a thump, on the bass and on the lute`() throws {
+        let lute = Instrument.Lute()
+        let bass = Instrument.Contrabass.open
+        func kinds(_ open: Pitch, _ player: ([Performer.Note]) throws -> Performer.Hands) throws -> [Set<Performer.Stop.Kind>] {
+            try [Pitch(semitones: open.semitones + 1), open, nil].map { pitch in
+                Set(try player([.init(at: 1, pitch: pitch, strength: 0.5, held: 0.1)]).stops.flatMap { $0 }.map(\.kind))
+            }
+        }
+        #expect(try kinds(bass[1]) { try Performer.Bassist($0).hands } == [[.pressed], [.ending], [.muting]])
+        #expect(try kinds(lute.courses[3]) { try Performer.Lutenist($0, on: lute).hands } == [[.pressed], [.ending], [.muting]])
+    }
+
     @Test func `Strings the hands are away from sound the same with no fingers as with fingers held away`() throws {
         let interval = 1 / 96_000.0
         let bass = Instrument.Contrabass()
@@ -334,6 +356,11 @@ extension `Performer Tests`.Lutenist {
         )
         player.play(&sounding, at: 0.95)
         #expect(top.allSatisfy { sounding.strings[$0].fingers.count == 2 })
+        player.play(&sounding, at: 1.149)
+        for string in top {
+            let fingers = sounding.strings[string].fingers
+            #expect(fingers.count >= 2 && fingers[0].place == player.hands.stops[string][0].tip.place && fingers[1].place == player.hands.stops[string][1].tip.place)
+        }
         #expect(
             sounding.strings.indices.filter { !top.contains($0) }.allSatisfy { sounding.strings[$0].fingers.isEmpty }
         )

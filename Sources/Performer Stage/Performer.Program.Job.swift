@@ -183,13 +183,8 @@
                 var note = first
                 note.start = Time.Duration.seconds(0.005)
                 note.held = Time.Duration.seconds(0.02)
-                var trial = Performer.Passage(start: 0, length: 0.03, settle: 0.03, notes: [note])
-                if part.player == .lutenist, let lute { trial.course = Performer.Lutenist.course(of: note, among: lute.lute.courses) }
-                if part.player == .bassist { trial.course = Performer.Bassist.course(of: note) }
-                if part.player == .cellist { trial.course = Performer.Cellist.strung([note]).first?.string }
-                if part.player == .violinist { trial.course = Performer.Violinist.strung([note]).first?.string }
                 do throws(Performer.Player.Failure) {
-                    trials[part.player] = Self.bytes(try part.player.heard(trial, on: lute, interval: interval))
+                    trials[part.player] = Self.bytes(try part.player.tried(note, on: lute, interval: interval))
                 } catch {
                     throw Self.failed(error)
                 }

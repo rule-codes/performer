@@ -119,6 +119,18 @@ extension `Performer Tests`.Rules {
         starts.map { .init(at: Time.Duration.seconds($0), pitch: pitch, strength: 0.5, held: 0.7) }
     }
 
+    @Test func `Notes are performed in the order of their times, however the sheet lists them`() {
+        let notes = Self.run([48, 50, 52, 53], every: 0.4)
+        #expect(Performer.Rules().perform(Performer.Sheet(notes.reversed())) == Performer.Rules().perform(Performer.Sheet(notes)))
+    }
+
+    @Test func `The last of two notes is slowed too`() {
+        let rules = Performer.Rules(phrase: 0, high: 0, contrast: 0, ritard: 1)
+        let played = rules.perform(Performer.Sheet(Self.run([48, 48], every: 0.5)))
+        #expect(played[1].start > 0.5)
+        #expect(abs((played[1].held - 1.25 * (played[1].start - played[0].start)).underlying) < 1e-12)
+    }
+
     @Test func `A sheet with no notes is performed as none`() {
         #expect(Performer.Rules().perform(Performer.Sheet()).isEmpty)
     }

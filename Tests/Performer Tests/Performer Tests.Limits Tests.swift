@@ -82,6 +82,14 @@ extension `Performer Tests`.Limits {
         #expect(try player.heard(on: sounding, lasting: Self.step * 6, keeping: 3).map(\.count) == [2, 2])
     }
 
+    @Test func `One step in as many as a Double counts can be kept, and no more`() throws {
+        var generator = Random.Splitmix64(seed: 3)
+        let drum = Performer.Timpanist([Self.note(0, 26)])
+        let most = Cardinal(UInt(1) << 53)
+        #expect(try drum.heard(lasting: 0.001, every: Self.step, keeping: most, using: &generator).map(\.count) == [1, 1])
+        #expect(throws: Performer.Error.uncountable) { try drum.heard(lasting: 0.001, every: Self.step, keeping: Cardinal((UInt(1) << 53) + 1), using: &generator) }
+    }
+
     @Test func `A player that is refused a step of no length says so`() {
         var generator = Random.Splitmix64(seed: 7)
         for step in [0, -0.01, .nan] {

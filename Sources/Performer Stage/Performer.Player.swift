@@ -151,6 +151,13 @@
             }
         }
 
+        func tried(_ note: Performer.Note, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Failure) -> [[Double]] {
+            let passages = try Self.played { () throws(Performer.Error) in try passages([note], seconds: 0.03, on: lute?.lute) }
+            var ears: [[Double]] = []
+            for passage in passages { ears += try heard(passage, on: lute, interval: interval) }
+            return ears
+        }
+
         private static func made<Value>(_ body: () throws(Instrument.Error) -> Value) throws(Failure) -> Value {
             do throws(Instrument.Error) {
                 return try body()
@@ -182,7 +189,7 @@
                 lasting: Time.Duration.seconds(length),
                 keeping: 2,
                 settling: Time.Duration.seconds(settle),
-                under: course == nil ? 1e-10 : Self.faint,
+                under: Self.faint,
                 from: Time.Duration.seconds(from)
             )
         }

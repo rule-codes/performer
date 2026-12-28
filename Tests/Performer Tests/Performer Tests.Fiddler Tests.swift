@@ -62,6 +62,10 @@ extension `Performer Tests`.Fiddler {
         )
         let standing = 0.5 * Performer.Stroke.standing
         #expect(stroke.bow(at: 0.98) == nil)
+        #expect(stroke.bow(at: 0.99).map { $0.speed == .zero && $0.force > .zero } == true)
+        var taken = stroke
+        taken.from = stroke.bow(at: 1.5)
+        #expect(taken.bow(at: 0.99) == nil && taken.bow(at: 1) != nil)
         let landed = stroke.bow(at: 1)!
         #expect(landed.speed == .zero && abs(landed.force.underlying - 0.5) < 1e-12)
         let drawn = stroke.bow(at: 1.5)!
@@ -142,6 +146,44 @@ extension `Performer Tests`.Fiddler {
         let chord = try Performer.Violinist([Self.note(0.1, 43, held: 1), Self.note(0.4, 50, held: 0.5).vibrato(0)], on: .init())
         #expect(chord.strokes[0][0].end.underlying > 1)
         #expect(chord.strokes[0][0].ending == .stopped)
+    }
+
+    @Test func `A string is touched from where its bow lands and its finger comes down, and an open one again where a finger ends it`() throws {
+        func starts(_ semitones: Int) throws -> [Double] {
+            try Performer.Violinist([Self.note(0.1, semitones, held: 0.2)], on: .init()).touched[2].map(\.start)
+        }
+        #expect(try zip(starts(59), [0.01, 0.085]).allSatisfy { abs($0 - $1) < 1e-12 })
+        #expect(try zip(starts(57), [0.085, 0.3]).allSatisfy { abs($0 - $1) < 1e-12 })
+        let joined = try Performer.Violinist([Self.note(0.1, 59, held: 0.3), Self.note(0.4, 60, held: 0.3)], on: .init())
+        #expect(joined.touched[2].contains { $0.start == joined.strokes[2][1].start.underlying })
+    }
+
+    @Test func `A finger that goes up the string from another lands quickly, one that goes down or comes anew at its pace`() throws {
+        let quick = Performer.Violinist.landing
+        let pace = Performer.Stop.pace.down
+        func downs(_ semitones: [Int], every: Double = 0.3) throws -> [Time.Duration.Value<Double>] {
+            let notes = semitones.enumerated().map { Self.note(0.1 + every * Double($0), $1, held: 0.3) }
+            return try Performer.Violinist(notes, on: .init()).stops[2].map(\.down)
+        }
+        #expect(try downs([59, 60]) == [pace, quick])
+        #expect(try downs([60, 59]) == [pace, pace])
+        #expect(try downs([59, 60], every: 0.9) == [pace, pace])
+    }
+
+    @Test func `A finger that ends an open note lies away from the nut, and the next note's finger still comes down in its place`() throws {
+        let violin = Instrument.Violin()
+        let player = try Performer.Violinist([Self.note(0.1, 57, held: 0.2), Self.note(1, 59, held: 0.3)], on: violin)
+        #expect(player.stops[2].map(\.kind) == [.ending, .pressed])
+        let lying = player.stops[2][0].tip.place
+        #expect(lying == Space.Physical.metres(Performer.Violinist.lying * violin.length.underlying) && lying > .zero)
+        var generator = Random.Splitmix64(seed: 7)
+        var sounding = violin.sounding(heard: 1, every: Time.Duration.seconds(Self.interval), using: &generator)
+        func down(at time: Double) -> [Bool] {
+            player.play(&sounding, at: Time.Duration.seconds(time))
+            return sounding.strings[2].fingers.map { $0.centre.up < 0.02 }
+        }
+        #expect(down(at: 0.4) == [true, false])
+        #expect(down(at: 1.1) == [false, true])
     }
 
     @Test func `Two notes at the same time in two passages do not share their unrest`() throws {

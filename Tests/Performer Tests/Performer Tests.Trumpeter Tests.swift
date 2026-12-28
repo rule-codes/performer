@@ -77,6 +77,43 @@ extension `Performer Tests`.Trumpeter {
         #expect(tied[1].tongue == .slurred)
     }
 
+    @Test func `A struck note speaks at once and comes up from below its pitch, a slurred one does neither`() throws {
+        let pitch = Pitch(.g, octave: 4)
+        let note = Performer.Note(at: 0.05, pitch: pitch, strength: 0.6, held: 0.2)
+        let struck = try Self.heard([note], lasting: 0.2)
+        let slurred = try Self.heard([note.slurred()], lasting: 0.2)
+        #expect(Self.level(struck, 0.037, 0.04) > Self.level(slurred, 0.037, 0.04) + 3)
+        let low = try #require(try Self.cents(struck, near: pitch, 70, 90))
+        let level = try #require(try Self.cents(slurred, near: pitch, 70, 90))
+        #expect(low < level - 8, "struck \(low) cents, slurred \(level)")
+    }
+
+    @Test func `Vibrato begins once the note has sounded a while`() throws {
+        let note = Performer.Note(at: 0.05, pitch: Pitch(.g, octave: 4), strength: 0.5, held: 0.5)
+        let plain = try Self.heard([note], lasting: 0.5)
+        let shaken = try Self.heard([note.vibrato(40)], lasting: 0.5)
+        #expect(shaken.prefix(14_000) == plain.prefix(14_000))
+        #expect(Self.level(zip(shaken, plain).map { $0 - $1 }, 0.4, 0.5) > Self.level(plain, 0.4, 0.5) - 20)
+    }
+
+    @Test func `Every step kept is heard the same however long the sound goes on, and of more one in so many is kept`() throws {
+        let step = Time.Duration.seconds(1 / Self.rate)
+        let trumpeter = Performer.Trumpeter([.init(at: 0.025, pitch: Pitch(.g, octave: 4), strength: 0.6, held: 0.1)], on: Instrument.Trumpet())
+        var generator = Random.Splitmix64(seed: 7)
+        let whole = try trumpeter.heard(lasting: 0.03, every: step, using: &generator)
+        #expect(whole.count == 1_440)
+        generator = Random.Splitmix64(seed: 7)
+        let shorter = try trumpeter.heard(lasting: 0.025, every: step, using: &generator)
+        #expect(shorter == Array(whole.prefix(1_200)) && shorter.suffix(100).contains { $0 != 0 })
+        #expect(try trumpeter.heard(lasting: step * 7, every: step, keeping: 3, using: &generator).count == 3)
+    }
+
+    @Test func `A breath at the very end of the sound asks nothing of the trumpet`() throws {
+        var generator = Random.Splitmix64(seed: 7)
+        let trumpeter = Performer.Trumpeter([.init(at: 0, pitch: Pitch(.g, octave: 4), strength: 0.6, held: 0.1)], on: Instrument.Trumpet())
+        #expect(try trumpeter.heard(lasting: 0, every: 1e-14, using: &generator).isEmpty)
+    }
+
     @Test func `A swell grows in the middle of the note, and a strong note is louder than a weak one`() throws {
         let note = Performer.Note(at: 0.05, pitch: Pitch(.g, octave: 4), strength: 0.3, held: 0.6)
         let plain = try Self.heard([note], lasting: 0.7)
