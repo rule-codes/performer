@@ -156,7 +156,7 @@
             let mute = Performer.Part(.timpanist, [Self.note(0, pitch: nil)], pan: .middle, gain: 1)
             func music(_ part: Performer.Part, keeping store: File.Cache?) async throws -> [Float] {
                 try await Program(parts: [part], cues: []).heard(
-                    lasting: Time.Duration.seconds(0.02),
+                    lasting: Time.Duration.seconds(0.015),
                     rate: try Rate(48_000),
                     gain: { Signal<Double>.Gain($0) },
                     keeping: store,

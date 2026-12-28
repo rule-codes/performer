@@ -1,112 +1,112 @@
 [
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded unseen",
-    "digest": "551dc6ccd3288077-7fdbc992d556e8aa",
+    "digest": "48656b9ef86d9c76-f87751fa66ae8a83",
     "claim": "safe",
     "reason": "Every count of an array is accepted: `iterations: jobs.count` is never negative, and the call returns once each index has run.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded index",
-    "digest": "2b18e494f098120b-7fdbc992d556e8aa",
+    "digest": "0d64be0ec296842d-f87751fa66ae8a83",
     "claim": "safe",
     "reason": "`concurrentPerform(iterations: jobs.count)` hands over the indices from 0 up to `jobs.count`, and `jobs` is a parameter that nothing changes.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded index",
-    "digest": "2d496fcddfc778d8-7fdbc992d556e8aa",
+    "digest": "5e85d08fb99bbc5b-f87751fa66ae8a83",
     "claim": "safe",
     "reason": "The array in `done` is made with `count: jobs.count`, its length is never changed, and `concurrentPerform(iterations: jobs.count)` hands over smaller indices only.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded unseen",
-    "digest": "b3498917f32a21ca-7fdbc992d556e8aa",
+    "digest": "09e69cf969442f13-f87751fa66ae8a83",
     "claim": "safe",
     "reason": "`get()` takes every Result: it returns the success or throws the failure, and `heard` is one of the two.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Drift.swift deviation unseen",
-    "digest": "55aa9bc608771c4c-b3c68245971e3819",
+    "digest": "55aa9bc608771c4c-adff4718fd7b74fb",
     "claim": "safe",
     "reason": "The remainder of two Doubles is defined for every pair: an endless or missing `whole` gives NaN, which `Int(exactly:)` then refuses.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Drift.swift deviation index",
-    "digest": "094eef75541ad4f0-b3c68245971e3819",
+    "digest": "094eef75541ad4f0-adff4718fd7b74fb",
     "claim": "safe",
     "reason": "`guard let opening = deviations.first` leaves a count of 1 or more, `along` is `Swift.max(…, 0)`, so `beat` is not negative and `low = beat % count` is from 0 up to the count.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Drift.swift deviation index",
-    "digest": "33ad9bcbdd7d4c72-b3c68245971e3819",
+    "digest": "33ad9bcbdd7d4c72-adff4718fd7b74fb",
     "claim": "safe",
     "reason": "The index is read only where `next < count` holds, and `next` is `low + 1`, which is at least 1 because `low = beat % count` is not negative.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Ear.swift init precondition",
-    "digest": "44b19a34eb629a2d-1feb04c47d258394",
+    "digest": "44b19a34eb629a2d-b59f979f0647ae12",
     "claim": "safe",
     "reason": "The one caller, `Performer.Playing.heard`, hands over `taps.count`, the count of an array, which is never negative.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Ear.swift hear index",
-    "digest": "e66ddc9b57b04d6a-8e8908c8927fdd3e",
+    "digest": "e66ddc9b57b04d6a-f41a1c902ec9c9d0",
     "claim": "safe",
     "reason": "`place` starts at 0 and only `hear` writes it, going back to 0 at `recent.count`. `recent` is never empty: `Performer.Playing.heard` gives the count of `[1]` or of `lowpass`, which maps `0...(2 * half)`.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Ear.swift keep index",
-    "digest": "05b2b64cdba3a068-f05d5d489487e1a5",
+    "digest": "05b2b64cdba3a068-a243cd3f24649e83",
     "claim": "safe",
     "reason": "`from` starts at `place`, which `hear` keeps below `recent.count`, and goes from 0 to `recent.count &- 1`. `recent` is never empty: `Performer.Playing.heard` gives the count of `[1]` or of `lowpass`, which maps `0...(2 * half)`.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Fiddler.swift init range",
-    "digest": "d1c745d62b74966d-93901475c2a9c9ec",
+    "digest": "d1c745d62b74966d-41af48d1a5a5d45a",
     "claim": "safe",
     "reason": "The range is made only where `whole.start <= whole.end` holds in the same expression, and `whole` is a constant.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Fiddler.swift strung index",
-    "digest": "0eeb593bb33e1237-1e6771b95386a04b",
+    "digest": "0eeb593bb33e1237-2e1b448a3cf878f9",
     "claim": "safe",
     "reason": "`chosen` is an index that `courses.firstIndex` or `courses.indices.last` just gave, and no line between adds a course or takes one away.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Rules.swift perform index",
-    "digest": "bd05b77c6f7ccd4a-045e61fe03320d4d",
+    "digest": "bd05b77c6f7ccd4a-b7631a627e8052e3",
     "claim": "safe",
     "reason": "Each `Step` is made with `offset: line.count` while the notes are appended one by one, so its offset is below the final count, sorting only reorders them, and `place` is made with `count: line.count`.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Rules.swift perform index",
-    "digest": "2fd06cf7f2ace195-045e61fe03320d4d",
+    "digest": "2fd06cf7f2ace195-b7631a627e8052e3",
     "claim": "safe",
     "reason": "`phrase.clamped(to: place.indices)` lies within the indices of `place`, whatever range a sheet holds.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Rules.swift perform unseen",
-    "digest": "b52e5837635e3b8b-045e61fe03320d4d",
+    "digest": "b52e5837635e3b8b-b7631a627e8052e3",
     "claim": "safe",
     "reason": "Clamping is defined for every pair of ranges: a `phrase` wholly outside `place.indices` gives an empty range at its nearer end.",
     "writer": 9772
   },
   {
     "place": "Sources/Performer/Performer.Rules.swift slow index",
-    "digest": "011e4e51ea25f605-1f0fc8a178e9eacb",
+    "digest": "011e4e51ea25f605-89d01506fb70f839",
     "claim": "safe",
     "reason": "`last` is `line.indices.last`, bound by the guard before it, and `slow` only writes to the elements of `line` and never changes its count.",
     "writer": 9772
