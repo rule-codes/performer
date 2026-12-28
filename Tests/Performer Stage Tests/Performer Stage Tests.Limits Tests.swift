@@ -152,7 +152,7 @@
             try Data([1]).write(to: file)
             defer { try? FileManager.default.removeItem(at: file) }
             let store = File.Cache(try File.Directory(validating: file.path), limit: .bytes(1_000))
-            let lute = Performer.Part(.lutenist, [Self.note(0.003)], pan: .middle, gain: 1)
+            let drum = Performer.Part(.timpanist, [Self.note(0.003)], pan: .middle, gain: 1)
             let mute = Performer.Part(.timpanist, [Self.note(0, pitch: nil)], pan: .middle, gain: 1)
             func music(_ part: Performer.Part, keeping store: File.Cache?) async throws -> [Float] {
                 try await Program(parts: [part], cues: []).heard(
@@ -163,9 +163,9 @@
                     sound: { _, _ in [] }
                 ).music.samples
             }
-            let played = try await music(lute, keeping: nil)
+            let played = try await music(drum, keeping: nil)
             #expect(played.contains { $0 != 0 })
-            #expect(try await music(lute, keeping: store) == played)
+            #expect(try await music(drum, keeping: store) == played)
             #expect(try await music(mute, keeping: store).allSatisfy { $0 == 0 })
             var loud = Self.note(0)
             loud.strength = .nan
