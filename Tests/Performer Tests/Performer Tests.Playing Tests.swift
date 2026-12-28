@@ -1,4 +1,5 @@
 import Performer
+import Random
 import Testing
 
 extension `Performer Tests` {
@@ -11,9 +12,9 @@ extension `Performer Tests`.Playing {
         let bass = Instrument.Contrabass()
         let interval = 1 / 96_000.0
         let player = try Performer.Bassist([.init(at: 0.02, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.05)], on: bass)
-        var first = `Performer Tests`.Seeded(state: 7)
-        var second = `Performer Tests`.Seeded(state: 7)
-        var third = `Performer Tests`.Seeded(state: 7)
+        var first = Random.Splitmix64(seed: 7)
+        var second = Random.Splitmix64(seed: 7)
+        var third = Random.Splitmix64(seed: 7)
         let heard = try player.heard(
             on: bass.sounding(heard: 2, every: Time.Duration.seconds(interval), using: &first),
             lasting: 0.1
@@ -78,7 +79,7 @@ extension `Performer Tests`.Timpanist {
 
     @Test func `The drum is silent before its stroke and louder for a harder one`() throws {
         func loudest(_ strength: Double) throws -> (before: Double, after: Double) {
-            var generator = `Performer Tests`.Seeded(state: 3)
+            var generator = Random.Splitmix64(seed: 3)
             let player = Performer.Timpanist([.init(at: 0.05, pitch: Pitch(.a, octave: 2), strength: strength, held: 0)])
             let heard = try player.heard(lasting: 0.15, every: Time.Duration.seconds(1 / 48_000.0), below: 1_500, using: &generator)
             #expect(heard.count == 2)

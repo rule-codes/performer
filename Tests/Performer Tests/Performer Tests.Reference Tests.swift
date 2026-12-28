@@ -1,4 +1,5 @@
 import Performer
+import Random
 import Testing
 
 extension `Performer Tests` {
@@ -15,7 +16,7 @@ extension `Performer Tests`.Reference {
     static let interval = 1 / 96_000.0
 
     static func bass(_ bass: Instrument.Contrabass) throws -> [Float] {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
         let player = try Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],
@@ -80,7 +81,7 @@ extension `Performer Tests`.Reference {
 
     @Test(arguments: [Instrument.Contrabass(), Instrument.Contrabass(ringing: .physical)])
     func `After the last note the hand leaves without a sound`(bass: Instrument.Contrabass) throws {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(Self.interval), using: &generator)
         let player = try Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],

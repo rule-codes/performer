@@ -1,5 +1,6 @@
 import Foundation
 import Performer
+import Random
 import Rational
 import Signal
 import Testing
@@ -163,7 +164,7 @@ extension `Performer Tests`.Fiddler {
         _ player: Performer.Fiddler<Fiddle>,
         seconds: Double
     ) -> (samples: [Double], cost: Double) {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var sounding = player.instrument.sounding(heard: 1, every: Time.Duration.seconds(interval), tuned: .standard, in: .room, using: &generator)
         let total = Int(seconds / interval)
         var samples = [Double](repeating: 0, count: total)
@@ -233,7 +234,7 @@ extension `Performer Tests`.Fiddler {
     }
 
     @Test func `A note with no vibrato keeps its finger still`() throws {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         let violin = Instrument.Violin()
         var sounding = violin.sounding(heard: 1, every: Time.Duration.seconds(Self.interval), using: &generator)
         let still = try Performer.Violinist(Self.line { $1.vibrato(0) }, on: violin)

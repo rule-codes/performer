@@ -1,5 +1,6 @@
 import Pair
 import Performer
+import Random
 import Testing
 
 extension `Performer Tests` {
@@ -16,7 +17,7 @@ extension `Performer Tests`.Limits {
     }
 
     static func sounding() throws -> Acoustics.String.Bridge {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         return try bass.sounding(heard: 2, every: step, using: &generator)
     }
 
@@ -39,7 +40,7 @@ extension `Performer Tests`.Limits {
     }
 
     @Test func `A drift too short to wander keeps the beat`() {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         let none = Performer.Drift(count: 0, using: &generator)
         #expect(none.deviations.isEmpty)
         #expect(none.deviation(at: 3) == .zero)
@@ -47,7 +48,7 @@ extension `Performer Tests`.Limits {
     }
 
     @Test func `A drift goes evenly from each deviation to the next, and from the last to the first`() {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         let drift = Performer.Drift(beat: 0.5, count: 4, using: &generator)
         for (index, deviation) in drift.deviations.enumerated() {
             let next = drift.deviations[(index + 1) % 4]
@@ -82,7 +83,7 @@ extension `Performer Tests`.Limits {
     }
 
     @Test func `A player that is refused a step of no length says so`() {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         for step in [0, -0.01, .nan] {
             let step = Time.Duration.seconds(step)
             #expect(throws: Performer.Error.uncountable) { try Performer.Timpanist([]).heard(lasting: 1, every: step, using: &generator) }
@@ -129,7 +130,7 @@ extension `Performer Tests`.Limits {
     @Test func `A fiddler plays the strings the sounding instrument has`() throws {
         let violin = Instrument.Violin()
         let player = try Performer.Violinist([Self.note(0, 43, held: 1), Self.note(0, 50, held: 1)], on: violin)
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var sounding = violin.sounding(heard: 1, every: Self.step, using: &generator)
         sounding.strings.removeLast(3)
         player.play(&sounding, at: 0.5)
@@ -138,7 +139,7 @@ extension `Performer Tests`.Limits {
 
     @Test func `A stroke before the sound begins is heard ringing from its start`() throws {
         func heard(_ start: Double, lasting: Double) throws -> [Double] {
-            var generator = `Performer Tests`.Seeded(state: 3)
+            var generator = Random.Splitmix64(seed: 3)
             let player = Performer.Timpanist([Self.note(start, 26)])
             return try player.heard(lasting: Time.Duration.seconds(lasting), every: Self.step, keeping: 2, below: 1_500, using: &generator)[0]
         }
@@ -149,7 +150,7 @@ extension `Performer Tests`.Limits {
     }
 
     @Test func `A drum with no tone below the limit is silent, and a stroke without a step is refused`() throws {
-        var generator = `Performer Tests`.Seeded(state: 3)
+        var generator = Random.Splitmix64(seed: 3)
         let silent = try Performer.Timpanist([Self.note(0, 26)]).heard(lasting: 0.001, every: Self.step, below: 0, using: &generator)
         #expect(silent == [[Double](repeating: 0, count: 48), [Double](repeating: 0, count: 48)])
         #expect(throws: Performer.Error.uncountable) {
@@ -158,7 +159,7 @@ extension `Performer Tests`.Limits {
     }
 
     @Test func `A step too fine for a trumpet's tube is refused`() {
-        var generator = `Performer Tests`.Seeded(state: 3)
+        var generator = Random.Splitmix64(seed: 3)
         let trumpeter = Performer.Trumpeter([Self.note(0, 43)], on: .init())
         #expect(throws: Performer.Error.instrument(.tube)) {
             try trumpeter.heard(lasting: 1e-11, every: 1e-14, using: &generator)
@@ -166,7 +167,7 @@ extension `Performer Tests`.Limits {
     }
 
     @Test func `A breath that ends before the sound begins is not heard, and one without an end is refused`() throws {
-        var generator = `Performer Tests`.Seeded(state: 3)
+        var generator = Random.Splitmix64(seed: 3)
         let gone = Performer.Trumpeter([Self.note(-5, 43)], on: .init())
         #expect(try gone.heard(lasting: 0.001, every: Self.step, using: &generator) == [Double](repeating: 0, count: 48))
         let endless = Performer.Trumpeter([Self.note(0, 43, held: .infinity)], on: .init())
@@ -223,7 +224,7 @@ extension `Performer Tests`.Limits {
         #expect(player.stops[2].first?.release == alone.release)
         #expect(player.stops[2].first?.leave == alone.leave)
         #expect(player.stops[2].first?.lift == alone.lift)
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var sounding = violin.sounding(heard: 1, every: Self.step, using: &generator)
         var places = Set<Double>()
         for time in stride(from: 0.8, to: 1.1, by: 0.01) {

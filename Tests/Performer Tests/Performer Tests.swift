@@ -1,5 +1,6 @@
 import Foundation
 import Performer
+import Random
 import Rational
 import Signal
 import Testing
@@ -10,18 +11,6 @@ extension `Performer Tests` {
     @Suite struct Pluck {}
     @Suite struct Stop {}
     @Suite struct Bassist {}
-
-    struct Seeded: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9e37_79b9_7f4a_7c15
-            var z = state
-            z = (z ^ (z >> 30)) &* 0xbf58_476d_1ce4_e5b9
-            z = (z ^ (z >> 27)) &* 0x94d0_49bb_1331_11eb
-            return z ^ (z >> 31)
-        }
-    }
 }
 
 extension `Performer Tests`.Pluck {
@@ -171,7 +160,7 @@ extension `Performer Tests`.Stop {
 extension `Performer Tests`.Bassist {
     static func note(on bass: Instrument.Contrabass) throws -> [Double] {
         let interval = 1 / 96_000.0
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var sounding = try bass.sounding(heard: 6, every: Time.Duration.seconds(interval), using: &generator)
         let player = try Performer.Bassist(
             [.init(at: 0.1, pitch: Pitch(semitones: 24), strength: 0.79, held: 0.6)],
@@ -202,7 +191,7 @@ extension `Performer Tests`.Bassist {
     func `A stopped note lets go within a few thousandths of a second of its time, and dies when its length is up`() throws {
         let interval = 1 / 96_000.0
         let bass = Instrument.Contrabass()
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var sounding = try bass.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
         let player = try Performer.Bassist(
             [.init(at: 0.12, pitch: Pitch(semitones: 36), strength: 0.8, held: 0.12)],
@@ -234,7 +223,7 @@ extension `Performer Tests`.Bassist {
 
     @Test func `Notes go to the highest string that reaches them, and a thump to the top string`() throws {
         let bass = Instrument.Contrabass()
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var sounding = try bass.sounding(heard: 1, every: 1 / 96_000.0, using: &generator)
         let player = try Performer.Bassist(
             [
@@ -261,7 +250,7 @@ extension `Performer Tests`.Bassist {
     @Test func `Strings the hands are away from sound the same with no fingers as with fingers held away`() throws {
         let interval = 1 / 96_000.0
         let bass = Instrument.Contrabass()
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         var bare = try bass.sounding(heard: 1, every: Time.Duration.seconds(interval), using: &generator)
         var held = bare
         let player = try Performer.Bassist(

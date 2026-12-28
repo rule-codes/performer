@@ -1,5 +1,6 @@
 import Foundation
 import Performer
+import Random
 import Testing
 
 extension `Performer Tests` {
@@ -95,7 +96,7 @@ extension `Performer Tests`.Rules {
     }
 
     @Test func `Drift: 15 ms deviations of zero mean that wander slowly, the same for every player who shares it`() {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         let drift = Performer.Drift(using: &generator)
         let values = drift.deviations.map(\.underlying)
         let mean = values.reduce(0, +) / Double(values.count)

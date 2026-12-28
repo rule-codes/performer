@@ -1,5 +1,6 @@
 import Foundation
 import Performer
+import Random
 import Rational
 import Signal
 import Testing
@@ -12,7 +13,7 @@ extension `Performer Tests`.Trumpeter {
     static let rate = 48_000.0
 
     static func heard(_ notes: [Performer.Note], lasting: Double) throws -> [Double] {
-        var generator = `Performer Tests`.Seeded(state: 7)
+        var generator = Random.Splitmix64(seed: 7)
         return try Performer.Trumpeter(notes, on: Instrument.Trumpet()).heard(
             lasting: Time.Duration.seconds(lasting),
             every: Time.Duration.seconds(1 / (2 * rate)),
