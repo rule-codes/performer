@@ -62,6 +62,24 @@
             }
         }
 
+        @Test func `a trumpet's note that begins where no sample is counted is refused`() async {
+            let part = Performer.Part(.trumpeter, [Self.note(1e300, pitch: Pitch(.g, octave: 4))], pan: .middle, gain: 1)
+            #expect(await Self.refused { _ = try await Self.heard([part]) })
+        }
+
+        @Test func `a passage of one string silences the others, and one of no string is heard on the whole bass`() throws {
+            var generator = SystemRandomNumberGenerator()
+            let step = Time.Duration.seconds(1.0 / 96_000)
+            let bass = try Instrument.Contrabass().sounding(heard: 2, every: step, using: &generator)
+            var passage = Performer.Passage(start: 0, length: 0.002, settle: 0.002, notes: [Self.note(0, pitch: Pitch(.d, octave: 2))])
+            let player = try Performer.Bassist(passage.notes)
+            #expect(passage.alone(bass).still == bass.still)
+            let whole = try passage.heard(by: player, on: passage.alone(bass))
+            #expect(try whole == player.heard(on: bass, lasting: 0.002, keeping: 2, settling: 0.002))
+            passage.course = 1
+            #expect(passage.alone(bass).still == [true, false, true, true])
+        }
+
         @Test func `an effect that begins before the program is heard from where the program begins`() async throws {
             let early = try await Self.heard([], [Performer.Cue(1, at: Time.Duration.seconds(-1.0 / 48_000), gain: 1)], sound: [5, 1])
             let late = try await Self.heard([], [Performer.Cue(1, at: 0, gain: 1)], sound: [1])

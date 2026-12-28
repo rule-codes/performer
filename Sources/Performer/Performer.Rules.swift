@@ -16,12 +16,16 @@ extension Performer.Rules {
     public static let none = Self(phrase: 0, high: 0, contrast: 0, ritard: 0)
 
     static func contrasted(_ interval: Double) -> Double {
-        let points: [(Double, Double)] = [(30, 0), (200, -11), (400, -7), (600, 0)]
-        var level = 0.0
-        for (a, b) in zip(points, points.dropFirst()) where interval > a.0 && interval <= b.0 {
-            level = a.1 + (b.1 - a.1) * (interval - a.0) / (b.0 - a.0)
+        func level(from a: (interval: Double, level: Double), to b: (interval: Double, level: Double)) -> Double {
+            a.level + (b.level - a.level) * (interval - a.interval) / (b.interval - a.interval)
         }
-        return level
+        return switch interval {
+        case ...30: 0
+        case ...200: level(from: (30, 0), to: (200, -11))
+        case ...400: level(from: (200, -11), to: (400, -7))
+        case ...600: level(from: (400, -7), to: (600, 0))
+        default: 0
+        }
     }
 
     func arch(at position: Double, last: Bool) -> (interval: Double, level: Double) {
@@ -35,11 +39,13 @@ extension Performer.Rules {
     }
 
     public func perform(_ sheet: Performer.Sheet, drift: Performer.Drift = .none) -> [Performer.Note] {
-        let order = sheet.notes.enumerated().sorted { $0.element.start < $1.element.start }
-        var line = order.map { (note: $0.element, interval: $0.element.held.underlying, level: 0.0, onset: 0.0) }
+        var line: [Step] = []
+        line.reserveCapacity(sheet.notes.count)
+        for note in sheet.notes { line.append(Step(offset: line.count, note: note, interval: note.held.underlying)) }
+        line.sort { $0.note.start < $1.note.start }
         guard let opening = line.first?.note.start.underlying else { return [] }
         var place = [Int](repeating: 0, count: line.count)
-        for (index, one) in order.enumerated() { place[one.offset] = index }
+        for index in line.indices { place[line[index].offset] = index }
         for index in line.indices where index + 1 < line.count {
             line[index].interval = (line[index + 1].note.start - line[index].note.start).underlying
         }
@@ -62,23 +68,31 @@ extension Performer.Rules {
         var notes: [Performer.Note] = []
         notes.reserveCapacity(line.count)
         for index in line.indices {
-            let current = line[index]
-            var note = current.note
-            let start = current.onset
-            let next = index + 1 < line.count ? line[index + 1] : nil
-            let played = next.map { $0.onset - start } ?? current.interval
-            let written = (next.map { $0.note.start - note.start } ?? note.held).underlying
+            var note = line[index].note
+            let start = line[index].onset
+            var played = line[index].interval
+            var written = note.held.underlying
+            if index + 1 < line.count {
+                played = line[index + 1].onset - start
+                written = (line[index + 1].note.start - note.start).underlying
+            }
             note.start = Time.Duration.seconds(start + drift.deviation(at: Time.Duration.seconds(start)).underlying)
             note.held = Time.Duration.seconds(note.held.underlying * (written > 0 ? played / written : 1))
-            note.strength *= Double.math.pow(10, current.level / 20)
+            note.strength *= Double.math.pow(10, line[index].level / 20)
             notes.append(note)
         }
         return notes
     }
 
-    private typealias Line = [(note: Performer.Note, interval: Double, level: Double, onset: Double)]
+    private struct Step {
+        let offset: Int
+        let note: Performer.Note
+        var interval: Double
+        var level = 0.0
+        var onset = 0.0
+    }
 
-    private func shape(_ line: inout Line, _ members: [Int]) {
+    private func shape(_ line: inout [Step], _ members: [Int]) {
         guard let first = members.first, let last = members.last, first >= 0, last > first, last < line.count else { return }
         let begins = line[first].note.start
         let span = (line[last].note.start - begins).underlying
@@ -90,9 +104,8 @@ extension Performer.Rules {
         }
     }
 
-    private func slow(_ line: inout Line, from opening: Double) {
-        let last = line.count - 1
-        guard ritard > 0, last >= 1 else { return }
+    private func slow(_ line: inout [Step], from opening: Double) {
+        guard ritard > 0, let last = line.indices.last, last >= 1 else { return }
         let end = line[last].onset
         let from = Swift.max(end - 1.3 * ritard, opening)
         let length = end - from
