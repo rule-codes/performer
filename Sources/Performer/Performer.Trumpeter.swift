@@ -42,8 +42,17 @@ extension Performer.Trumpeter {
             let first = try Performer.counted(span.from / step)
             let last = Swift.min(try Performer.counted((span.to + Self.ring) / step), steps)
             guard first < last else { continue }
-            let tube = tubes[breath.frequency] ?? trumpet.tube(sounding: breath.frequency, every: interval, in: air)
-            tubes[breath.frequency] = tube
+            let tube: Acoustics.Tube
+            if let made = tubes[breath.frequency] {
+                tube = made
+            } else {
+                do throws(Instrument.Error) {
+                    tube = try trumpet.tube(sounding: breath.frequency, every: interval, in: air)
+                } catch {
+                    throw .instrument(error)
+                }
+                tubes[breath.frequency] = tube
+            }
             var sounding = trumpet.sounding(on: tube, at: breath.frequency, strength: breath.strength)
             for index in first..<last {
                 let time = Double(index) * step

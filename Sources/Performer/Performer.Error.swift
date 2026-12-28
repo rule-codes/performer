@@ -2,6 +2,7 @@ extension Performer {
     public enum Error: Swift.Error, Hashable {
         case uncountable
         case unreachable
+        case instrument(Instrument.Error)
     }
 }
 

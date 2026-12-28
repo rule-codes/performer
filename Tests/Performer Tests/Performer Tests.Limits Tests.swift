@@ -157,6 +157,14 @@ extension `Performer Tests`.Limits {
         }
     }
 
+    @Test func `A step too fine for a trumpet's tube is refused`() {
+        var generator = `Performer Tests`.Seeded(state: 3)
+        let trumpeter = Performer.Trumpeter([Self.note(0, 43)], on: .init())
+        #expect(throws: Performer.Error.instrument(.tube)) {
+            try trumpeter.heard(lasting: 1e-11, every: 1e-14, using: &generator)
+        }
+    }
+
     @Test func `A breath that ends before the sound begins is not heard, and one without an end is refused`() throws {
         var generator = `Performer Tests`.Seeded(state: 3)
         let gone = Performer.Trumpeter([Self.note(-5, 43)], on: .init())
