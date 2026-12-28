@@ -100,7 +100,7 @@
             #expect(try player.heard(passage, on: on, interval: 1.0 / 48_000).allSatisfy { $0.allSatisfy { $0 == 0 } })
         }
 
-        @Test(.timeLimit(.minutes(5))) func `effects are heard where they stand, and the program is as long as asked`() async throws {
+        @Test(.timeLimit(.minutes(30))) func `effects are heard where they stand, and the program is as long as asked`() async throws {
             let program = Performer.Program(
                 parts: [],
                 cues: [

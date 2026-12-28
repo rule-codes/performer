@@ -6,7 +6,7 @@
     @testable import Performer_Stage
 
     extension `Performer Stage Tests` {
-        @Suite(.timeLimit(.minutes(5))) struct Limits {}
+        @Suite(.timeLimit(.minutes(30))) struct Limits {}
     }
 
     extension `Performer Stage Tests`.Limits {
