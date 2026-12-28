@@ -159,5 +159,12 @@
     "claim": "unreachable",
     "reason": "`Performer.Player.heard` meets an instrument's refusal only where it makes a `.lutenist` or `.bassist` sound: from the lute that `strung` makes, a plain `Instrument.Contrabass()` and the interval 1/48000 that `Performer.Program.heard` sets, none of them an input. The tests hold the refusal itself with another lute.",
     "writer": 9772
+  },
+  {
+    "place": "Sources/Performer Stage/Performer.Player.swift Performer.Player.cost result",
+    "digest": "7ab59eca7d45ce22",
+    "claim": "unnoticeable",
+    "reason": "The cost only orders the `queue` in `Performer.Program.sounded`, so that long work starts first. Each sound goes back to the place of its job (`offset`) before anything reads it, and `cut` lays the passages in the order of the program. Another cost changes only the speed.",
+    "writer": 9772
   }
 ]

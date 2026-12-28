@@ -134,6 +134,46 @@ extension `Performer Tests`.Fiddler {
         }
     }
 
+    @Test func `A slur over three strings uses up one bow, and turns it where the bow ends`() throws {
+        let held = 0.4 * Performer.Violinist.bow.underlying / Performer.Violinist.drawn(0.5)
+        let notes = [52, 59, 66].enumerated().map { index, semitones in
+            let note = Self.note(0.1 + held * Double(index), semitones, held: held).vibrato(0)
+            return index > 0 ? note.slurred() : note
+        }
+        let strokes = try Performer.Violinist(notes, on: .init()).strokes
+        #expect(strokes.map(\.count) == [0, 1, 1, 1])
+        let up = strokes.dropFirst().map { $0[0].speed.underlying > 0 }
+        #expect(up[0] == up[1] && up[1] != up[2])
+    }
+
+    @Test func `A note longer than the bow swells once, over all its bows`() throws {
+        let held = 1.5 * Performer.Violinist.bow.underlying / Performer.Violinist.drawn(0.5)
+        func swells(_ held: Double) throws -> [ClosedRange<Time.Duration.Value<Double>>?] {
+            try Performer.Violinist([Self.note(0, 59, held: held).swell(0.2)], on: .init()).strokes[2].map(\.swelling)
+        }
+        #expect(try swells(held) == [0...Time.Duration.seconds(held), 0...Time.Duration.seconds(held)])
+        #expect(try swells(held / 3) == [nil])
+    }
+
+    @Test func `A finger holds its note until the next one joined to it begins, and only the last is let go and lifted`() throws {
+        let line = [Self.note(0.1, 59, held: 0.3).vibrato(0), Self.note(0.4, 60, held: 0.3).vibrato(0)]
+        let stops = try Performer.Violinist(line, on: .init()).stops[2]
+        #expect(stops.map(\.kind) == [.pressed, .pressed])
+        #expect(stops[0].release == 0.4 && stops[0].leave == 0.4 && stops[0].lift == .zero)
+        #expect(stops[1].release < stops[1].leave && stops[1].lift > .zero)
+    }
+
+    @Test func `A string has no finger left on it once its last note is long over`() throws {
+        var generator = Random.Splitmix64(seed: 7)
+        let violin = Instrument.Violin()
+        var sounding = violin.sounding(heard: 1, every: Time.Duration.seconds(Self.interval), using: &generator)
+        let player = try Performer.Violinist([Self.note(0.1, 59, held: 0.3)], on: violin)
+        player.play(&sounding, at: 0.3)
+        #expect(!sounding.strings[2].fingers.isEmpty)
+        player.play(&sounding, at: 5)
+        #expect(sounding.strings[2].fingers.isEmpty)
+    }
+
     @Test func `Between joined notes on two strings the bow rolls over, already moving; a chord's notes hold`() throws {
         let player = try Performer.Violinist([Self.note(0.1, 55, held: 0.3), Self.note(0.4, 59, held: 0.3)], on: .init())
         let first = player.strokes[1][0]

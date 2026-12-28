@@ -61,6 +61,13 @@
             #expect(Set(passages.map { Performer.Program<Double>.name($0, played: .lutenist, interval: 1.0 / 48_000) }).count == 2)
         }
 
+        @Test(arguments: [9.1, 9.7, 12.3, 20.1]) func `an equal note is the same passage to play whenever it comes`(again: Double) throws {
+            let notes = [Self.note(Pitch(.d, octave: 3), at: 1), Self.note(Pitch(.d, octave: 3), at: again)]
+            let passages = try Performer.Player.lutenist.passages(notes, seconds: 60, on: Instrument.Lute())
+            #expect(passages.count == 2)
+            #expect(Set(passages.map { Performer.Program<Double>.name($0, played: .lutenist, interval: 1.0 / 48_000) }).count == 1)
+        }
+
         @Test func `each string of a bass is cut on its own`() throws {
             let notes = [Self.note(Pitch(.d, octave: 2), at: 0, held: 2), Self.note(Pitch(.g, octave: 2), at: 0.5), Self.note(Pitch(.d, octave: 2), at: 2, held: 2)]
             let passages = try Performer.Player.bassist.passages(notes, seconds: 20)

@@ -332,6 +332,22 @@ extension `Performer Tests`.Lutenist {
         #expect(plucked(at: 1.5).isEmpty)
     }
 
+    @Test func `A finger presses where its pitch sounds, and brings the plucked string nearer the lute; an open string is left as it is`() throws {
+        let lute = Instrument.Lute()
+        let open = lute.courses[3]
+        func played(_ semitones: Integer) throws -> (places: Set<Double>, rests: [Double]) {
+            let note = Performer.Note(at: 1, pitch: Pitch(semitones: open.semitones + semitones), strength: 0.5, held: 0.1)
+            let hands = try Performer.Lutenist([note], on: lute).hands
+            return (Set(hands.stops.flatMap { $0 }.map(\.tip.place.underlying)), hands.plucks.flatMap { $0 }.map(\.rest.underlying))
+        }
+        let pressed = try played(1)
+        #expect(pressed.places == [lute.place(raising: 1, on: 3).underlying])
+        #expect(pressed.rests.count == 2 && pressed.rests.allSatisfy { $0 < 0 })
+        let left = try played(0)
+        #expect(left.places == [Performer.Lutenist.lying.underlying])
+        #expect(left.rests == [0, 0])
+    }
+
     @Test func `A note rings until the next on its course is plucked, whose finger comes down as it is`() throws {
         let lute = Instrument.Lute()
         let player = try Performer.Lutenist(
