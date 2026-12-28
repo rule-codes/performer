@@ -138,32 +138,27 @@
             seconds: Double,
             interval: Double,
             on lute: Instrument.Lute?
-        ) throws(Error) -> (jobs: [Job], laid: [(place: Int, passage: Performer.Passage, job: Int)]) {
-            var passages: [(place: Int, passage: Performer.Passage, player: Performer.Player, cost: Double, name: Swift.String)] = []
+        ) throws(Error) -> (jobs: [(job: Job, cost: Double)], laid: [(place: Int, passage: Performer.Passage, job: Int)]) {
+            var alike: [Swift.String: Int] = [:]
+            var jobs: [(job: Job, cost: Double)] = []
+            var laid: [(place: Int, passage: Performer.Passage, job: Int)] = []
             do throws(Performer.Error) {
                 for (place, part) in parts.enumerated() {
                     for passage in try part.player.passages(part.notes, seconds: seconds, on: lute) {
-                        passages.append((place, passage, part.player, passage.length * part.player.cost, Self.name(passage, played: part.player, interval: interval)))
+                        let name = Self.name(passage, played: part.player, interval: interval)
+                        if let job = alike[name] {
+                            laid.append((place, passage, job))
+                        } else {
+                            alike[name] = jobs.count
+                            laid.append((place, passage, jobs.count))
+                            jobs.append((.passage(part.player, passage), passage.length * part.player.cost))
+                        }
                     }
                 }
             } catch {
                 throw .performer(error)
             }
-            var alike: [Swift.String: Int] = [:]
-            var first: [Job] = []
-            var laid: [(place: Int, passage: Performer.Passage, job: Int)] = []
-            first.reserveCapacity(passages.count)
-            laid.reserveCapacity(passages.count)
-            for one in passages.sorted(by: { $0.cost > $1.cost }) {
-                if let job = alike[one.name] {
-                    laid.append((one.place, one.passage, job))
-                } else {
-                    alike[one.name] = first.count
-                    laid.append((one.place, one.passage, first.count))
-                    first.append(.passage(one.player, one.passage))
-                }
-            }
-            return (first + cues.enumerated().map { Job.effect($1.effect, UInt64(truncatingIfNeeded: $0)) }, laid)
+            return (jobs + cues.enumerated().map { (Job.effect($1.effect, UInt64(truncatingIfNeeded: $0)), 0) }, laid)
         }
 
         private static func failed(_ failure: Performer.Player.Failure) -> Error {
@@ -193,18 +188,19 @@
         }
 
         private func sounded(
-            _ jobs: [Job],
+            _ jobs: [(job: Job, cost: Double)],
             on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?,
             interval: Double,
             store: File.Cache?,
             trials: [Performer.Player: [Byte]],
             sound: @escaping @Sendable (Effect, UInt64) -> [Double]
         ) throws(Error) -> [[[Double]]] {
+            let queue = jobs.enumerated().sorted { $0.element.cost > $1.element.cost }
             // SAFETY: DispatchQueue.concurrentPerform workers each write one job's sound or failure from their own thread; no await inside.
-            let done = Mutex([Result<[[Double]], Performer.Player.Failure>](repeating: .success([]), count: jobs.count))
-            DispatchQueue.concurrentPerform(iterations: jobs.count) { index in
+            let done = Mutex([Result<[[Double]], Performer.Player.Failure>](repeating: .success([]), count: queue.count))
+            DispatchQueue.concurrentPerform(iterations: queue.count) { index in
                 let heard: Result<[[Double]], Performer.Player.Failure>
-                switch jobs[index] {
+                switch queue[index].element.job {
                 case .passage(let player, let passage):
                     var key: File.Cache.Key?
                     if store != nil, let trial = trials[player] {
@@ -235,7 +231,7 @@
             }
 
             do throws(Performer.Player.Failure) {
-                return try done.withLock { $0 }.map { result throws(Performer.Player.Failure) in try result.get() }
+                return try zip(queue, done.withLock { $0 }).sorted { $0.0.offset < $1.0.offset }.map { one throws(Performer.Player.Failure) in try one.1.get() }
             } catch {
                 throw Self.failed(error)
             }
