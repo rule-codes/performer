@@ -17,3 +17,6 @@ extension Performer.Phrase {
 }
 
 extension Performer.Phrase: Sendable where Content: Sendable {}
+
+extension Performer.Phrase: Swift.Equatable where Content: Swift.Equatable {}
+extension Performer.Phrase: Swift.Hashable where Content: Swift.Hashable {}

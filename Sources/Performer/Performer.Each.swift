@@ -15,3 +15,6 @@ extension Performer.Each {
 }
 
 extension Performer.Each: Sendable where Element: Sendable {}
+
+extension Performer.Each: Swift.Equatable where Element: Swift.Equatable {}
+extension Performer.Each: Swift.Hashable where Element: Swift.Hashable {}
