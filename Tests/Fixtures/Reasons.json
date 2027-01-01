@@ -1,21 +1,21 @@
 [
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded unseen",
-    "digest": "9a69d04c95f30b63-397f652b12902a87",
+    "digest": "13b40494aa12c974-11977da6bae2abc9",
     "claim": "safe",
     "reason": "Every count of an array is accepted: `iterations: queue.count` is never negative, and the call returns once each index has run.",
     "writer": 12815
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded index",
-    "digest": "a075b5fc9349619d-397f652b12902a87",
+    "digest": "7e8e6f319f7e8881-11977da6bae2abc9",
     "claim": "safe",
     "reason": "`concurrentPerform(iterations: queue.count)` hands over the indices from 0 up to `queue.count`, and `queue` is a constant.",
     "writer": 12815
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded index",
-    "digest": "3dc5a25ac7512298-397f652b12902a87",
+    "digest": "dd4d1ff95c0e86a5-11977da6bae2abc9",
     "claim": "safe",
     "reason": "The array in `done` is made with `count: queue.count`, its length is never changed, and `concurrentPerform(iterations: queue.count)` hands over the indices below it.",
     "writer": 12815
@@ -92,7 +92,7 @@
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.effects unrun",
-    "digest": "a654d9a4c5e4ce7c",
+    "digest": "98e4c1d72ec3d74c",
     "claim": "unreachable",
     "reason": "The `Signal` is made of one channel, `[sound.map { Float($0) }]`, and `Signal` refuses only no channels, channels of unequal length or a count beyond an Int. The compiler asks for the catch.",
     "writer": 12815
@@ -106,7 +106,7 @@
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.effects unrun",
-    "digest": "a6ce049856131d93",
+    "digest": "7a0c66eb6bb06b38",
     "claim": "unreachable",
     "reason": "`inside` has one ear per microphone of a stage, each of exactly `count` samples (`Performer.Stage.heard` maps `0..<count`), `street` is a stereo bus made with the same `rate` and `count`, and each ear asked of the mix is below `inside.count`. The compiler asks for the catch.",
     "writer": 12815
