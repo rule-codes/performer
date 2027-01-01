@@ -114,13 +114,13 @@
             }
         }
 
-        func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Failure) -> [[Double]] {
+        func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, sounding: Acoustics.String.Bridge)?, interval: Double) throws(Failure) -> [[Double]] {
             var seed = Threefry.Generator(key: Threefry.Key(seed: 7))
             let step = Time.Duration.seconds(interval / 2)
             switch self {
             case .lutenist:
                 guard let lute else { return [] }
-                var sounding = try Self.made { () throws(Instrument.Error) in try lute.lute.sounding(on: lute.body, every: step) }
+                var sounding = lute.sounding
                 if let course = passage.course { sounding.still = lute.lute.strung.map { $0.course != course } }
                 return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Lutenist(passage.notes, on: lute.lute), on: sounding) }
 
@@ -151,11 +151,12 @@
             }
         }
 
-        func tried(_ note: Performer.Note, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Failure) -> [[Double]] {
-            let passages = try Self.played { () throws(Performer.Error) in try passages([note], seconds: 0.03, on: lute?.lute) }
-            var ears: [[Double]] = []
-            for passage in passages { ears += try heard(passage, on: lute, interval: interval) }
-            return ears
+        static func strung(
+            _ lute: Instrument.Lute,
+            on body: Instrument.Resonance,
+            interval: Double
+        ) throws(Failure) -> (lute: Instrument.Lute, sounding: Acoustics.String.Bridge) {
+            (lute, try made { () throws(Instrument.Error) in try lute.sounding(on: body, every: Time.Duration.seconds(interval / 2)) })
         }
 
         private static func made<Value>(_ body: () throws(Instrument.Error) -> Value) throws(Failure) -> Value {

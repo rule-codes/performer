@@ -19,6 +19,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/easing", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-cache", branch: "main"),
+        .package(url: "https://github.com/rule-codes/fingerprint", branch: "main"),
         .package(url: "https://github.com/rule-codes/nist-fips-180", branch: "main"),
         .package(url: "https://github.com/rule-codes/numeric", branch: "main"),
         .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
@@ -52,16 +53,20 @@ let package = Package(
                 .product(name: "Acoustics Room", package: "acoustics-room", condition: .when(traits: ["Stage"])),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Stage"])),
                 .product(name: "File Cache", package: "file-cache", condition: .when(traits: ["Stage"])),
+                .product(name: "Fingerprint", package: "fingerprint", condition: .when(traits: ["Stage"])),
                 .product(name: "NIST FIPS 180", package: "nist-fips-180", condition: .when(traits: ["Stage"])),
                 .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
                 .product(name: "Signal", package: "signal", condition: .when(traits: ["Stage"])),
                 .product(name: "Threefry", package: "threefry", condition: .when(traits: ["Stage"])),
-            ]
+            ],
+            plugins: [.plugin(name: "File Cache Edition", package: "file-cache")]
         ),
         .testTarget(
             name: "Performer Stage Tests",
             dependencies: [
                 .target(name: "Performer Stage"),
+                .product(name: "Byte", package: "byte", condition: .when(traits: ["Stage"])),
+                .product(name: "File Cache", package: "file-cache", condition: .when(traits: ["Stage"])),
                 .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
                 .product(name: "Signal", package: "signal"),
                 .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),

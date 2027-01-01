@@ -101,7 +101,7 @@
         ])
         func `the string a note is on is heard when it plays alone, and not when another does`(player: Performer.Player, pitch: Pitch) throws {
             let lute = Instrument.Lute(cells: 4, count: 8)
-            let on = (lute: lute, body: try lute.resonance())
+            let on = try Performer.Player.strung(lute, on: lute.resonance(), interval: 1.0 / 48_000)
             var passage = try #require(try player.passages([Self.note(pitch, at: 0.005, held: 0.01)], seconds: 0.02, on: lute).first)
             #expect(try player.heard(passage, on: on, interval: 1.0 / 48_000).contains { $0.contains { $0 != 0 } })
             passage.course = passage.course == 0 ? 1 : 0
@@ -120,7 +120,7 @@
                 lasting: Time.Duration.seconds(0.5),
                 rate: try Rate(48_000),
                 gain: { Signal<Double>.Gain($0) },
-                sound: { _, seed in seed == 0 ? [1] : [0] }
+                sound: { effect, _ in [effect] }
             )
             #expect(music.count == 24_000)
             #expect(effects.count == 24_000)
@@ -137,7 +137,7 @@
     import Byte
     import File_Cache
     import Foundation
-    import NIST_FIPS_180
+    import Synchronization
 
     extension `Performer Stage Tests` {
         @Suite(.hang) struct Program {}
@@ -185,13 +185,6 @@
 
         static func power(_ sound: [Float]) -> Float { sound.reduce(0) { $0 + $1 * $1 } }
 
-        static func tried(_ note: Performer.Note) -> Performer.Note {
-            var note = note
-            note.start = Time.Duration.seconds(0.005)
-            note.held = Time.Duration.seconds(0.02)
-            return note
-        }
-
         @Test(arguments: [Performer.Player.lutenist, .bassist, .cellist, .violinist, .trumpeter, .timpanist])
         func `every player is heard, and a second hearing reads the kept sound back as it was`(player: Performer.Player) async throws {
             let parts = Self.band.parts.filter { $0.player == player }
@@ -216,19 +209,11 @@
             let first = try await Self.heard(both, keeping: store)
             let (left, right) = (try Self.power(first.music.channel(0)), try Self.power(first.music.channel(1)))
             #expect(left > 0 && right < 1.5 * left && left < 1.5 * right, "left \(left), right \(right)")
-            let names = try FileManager.default.contentsOfDirectory(atPath: "\(directory)")
-            #expect(names.count == 1)
-            let name = try #require(names.first)
-            let digest = try #require(NIST.FIPS.`180`.Digest(hex: Swift.String(name.dropLast(".entry".count))))
-            let key = File.Cache.Key(digest: digest)
-            let player = Performer.Player.timpanist
-            let tried = try player.tried(Self.tried(sides[0].notes[0]), on: nil, interval: 1.0 / 48_000)
-            #expect(tried.contains { $0.contains { $0 != 0 } })
-            var hasher = NIST.FIPS.`180`.SHA256.Hasher()
-            let passage = try #require(try player.passages(sides[0].notes, seconds: 0.03).first)
-            hasher.update([Byte](utf8: Performer.Program<Double>.name(passage, played: player, interval: 1.0 / 48_000)))
-            hasher.update(Performer.Program<Double>.bytes(tried))
-            #expect(hasher.finalize() == digest)
+            let shelf = Performer.Shelf(store, edition: .target)
+            let passage = try #require(try Performer.Player.timpanist.passages(sides[0].notes, seconds: 0.03).first)
+            let name = Performer.Program<Double>.name(passage, played: .timpanist, interval: 1.0 / 48_000)
+            let key = try #require(shelf.key("passage", [Byte](utf8: name)))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: "\(directory)").count == 2)
             let ears = try #require(store.bytes(for: key).flatMap(Performer.Program<Double>.ears))
             try store.keep(Performer.Program<Double>.bytes(ears.map { $0.map { _ in 0 } }), for: key)
             let kept = try await Self.heard(Performer.Program(parts: [sides[0]], cues: []), keeping: store)

@@ -1,24 +1,24 @@
 [
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded unseen",
-    "digest": "f999985fb8fc9356-9a8aeb0420c568d9",
+    "digest": "9a69d04c95f30b63-397f652b12902a87",
     "claim": "safe",
     "reason": "Every count of an array is accepted: `iterations: queue.count` is never negative, and the call returns once each index has run.",
-    "writer": 11725
+    "writer": 12815
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded index",
-    "digest": "2ebe94b79dd06574-9a8aeb0420c568d9",
+    "digest": "a075b5fc9349619d-397f652b12902a87",
     "claim": "safe",
     "reason": "`concurrentPerform(iterations: queue.count)` hands over the indices from 0 up to `queue.count`, and `queue` is a constant.",
-    "writer": 11725
+    "writer": 12815
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift sounded index",
-    "digest": "2b13c5f153d7bd7f-9a8aeb0420c568d9",
+    "digest": "3dc5a25ac7512298-397f652b12902a87",
     "claim": "safe",
     "reason": "The array in `done` is made with `count: queue.count`, its length is never changed, and `concurrentPerform(iterations: queue.count)` hands over the indices below it.",
-    "writer": 11725
+    "writer": 12815
   },
   {
     "place": "Sources/Performer/Performer.Drift.swift deviation index",
@@ -91,18 +91,25 @@
     "writer": 9772
   },
   {
-    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.heard unrun",
-    "digest": "97a242e3327ba47d",
+    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.effects unrun",
+    "digest": "a654d9a4c5e4ce7c",
     "claim": "unreachable",
     "reason": "The `Signal` is made of one channel, `[sound.map { Float($0) }]`, and `Signal` refuses only no channels, channels of unequal length or a count beyond an Int. The compiler asks for the catch.",
-    "writer": 9772
+    "writer": 12815
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.heard unrun",
-    "digest": "01e2bcfe23b3845c",
+    "digest": "ed567450e13e2946",
     "claim": "unreachable",
-    "reason": "`music` and `inside` come from `Self.heard`, which gives one ear per microphone of a stage, each of exactly `count` samples (`Performer.Stage.heard` maps `0..<count`), and `street` is a stereo bus made with the same `rate`. The compiler asks for the catch.",
-    "writer": 9772
+    "reason": "`music` and `effects` each give two channels of `count` samples: one ear per microphone of a stage (`Performer.Stage.heard` maps `0..<count`), or kept channels that `Performer.Shelf.channels` takes only at that count. The compiler asks for the catch.",
+    "writer": 12815
+  },
+  {
+    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.effects unrun",
+    "digest": "a6ce049856131d93",
+    "claim": "unreachable",
+    "reason": "`inside` has one ear per microphone of a stage, each of exactly `count` samples (`Performer.Stage.heard` maps `0..<count`), `street` is a stereo bus made with the same `rate` and `count`, and each ear asked of the mix is below `inside.count`. The compiler asks for the catch.",
+    "writer": 12815
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.heard unrun",
@@ -113,17 +120,24 @@
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.strung unrun",
-    "digest": "d231584ab952b3cd",
+    "digest": "66419c4d35e999fe",
     "claim": "unreachable",
     "reason": "The lute is always `Instrument.Lute(ringing: .physical)`, which no input changes, and its body can be made. The compiler asks for the catch.",
-    "writer": 9772
+    "writer": 12815
+  },
+  {
+    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.strung unrun",
+    "digest": "6ba4bca48b7c3795",
+    "claim": "unreachable",
+    "reason": "The lute is always `Instrument.Lute(ringing: .physical)` on its own body at the interval 1/48000, none of them an input, and its strings can ring so. The tests hold the refusal itself with another lute.",
+    "writer": 12815
   },
   {
     "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.failed unrun",
     "digest": "e66347e3172259ce",
     "claim": "unreachable",
-    "reason": "`Performer.Player.heard` meets an instrument's refusal only where it makes a `.lutenist` or `.bassist` sound: from the lute that `strung` makes, a plain `Instrument.Contrabass()` and the interval 1/48000 that `Performer.Program.heard` sets, none of them an input. The tests hold the refusal itself with another lute.",
-    "writer": 9772
+    "reason": "An instrument's refusal comes only from `Performer.Player.strung` for the lute and from `Performer.Player.heard` for the bass: from the lute that `Performer.Program.strung` makes, a plain `Instrument.Contrabass()` and the interval 1/48000 that `Performer.Program.heard` sets, none of them an input. The tests hold the refusal itself with another lute.",
+    "writer": 12815
   },
   {
     "place": "Sources/Performer Stage/Performer.Player.swift Performer.Player.cost result",
