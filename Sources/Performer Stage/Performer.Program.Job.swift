@@ -21,7 +21,12 @@
             let interval = 1.0 / 48_000
             let seconds = length.underlying
             let count = Swift.max(try Self.counted(seconds * 48_000), 0)
-            let played = try played(count: count, seconds: seconds, interval: interval, store: store, sound: sound)
+            let played: (parts: [[[Double]]], effects: [[Double]])
+            do throws(Performer.Error) {
+                played = try self.played(count: count, seconds: seconds, interval: interval, store: store, sound: sound)
+            } catch {
+                throw .performer(error)
+            }
             var seed = Threefry.Generator(key: Threefry.Key(seed: 11))
 
             let music = try await Self.heard(
@@ -116,7 +121,7 @@
             interval: Double,
             store: File.Cache?,
             sound: @escaping @Sendable (Effect, UInt64) -> [Double]
-        ) throws(Error) -> (parts: [[[Double]]], effects: [[Double]]) {
+        ) throws(Performer.Error) -> (parts: [[[Double]]], effects: [[Double]]) {
             let lute = try strung()
             let trials = store == nil ? [:] : try trials(on: lute, interval: interval)
             let cut = try cut(seconds: seconds, interval: interval, on: lute?.lute)
@@ -124,65 +129,46 @@
             return try mixed(cut.laid, sounds: sounds, count: count)
         }
 
-        private func strung() throws(Error) -> (lute: Instrument.Lute, body: Instrument.Resonance)? {
+        private func strung() throws(Performer.Error) -> (lute: Instrument.Lute, body: Instrument.Resonance)? {
             guard parts.contains(where: { $0.player == .lutenist }) else { return nil }
             let made = Instrument.Lute(ringing: .physical)
-            do throws(Instrument.Error) {
-                return (made, try made.resonance())
-            } catch {
-                throw .instrument(error)
-            }
+            return (made, try Performer.Player.made { () throws(Instrument.Error) in try made.resonance() })
         }
 
         private func cut(
             seconds: Double,
             interval: Double,
             on lute: Instrument.Lute?
-        ) throws(Error) -> (jobs: [(job: Job, cost: Double)], laid: [(place: Int, passage: Performer.Passage, job: Int)]) {
+        ) throws(Performer.Error) -> (jobs: [(job: Job, cost: Double)], laid: [(place: Int, passage: Performer.Passage, job: Int)]) {
             var alike: [Swift.String: Int] = [:]
             var jobs: [(job: Job, cost: Double)] = []
             var laid: [(place: Int, passage: Performer.Passage, job: Int)] = []
-            do throws(Performer.Error) {
-                for (place, part) in parts.enumerated() {
-                    for passage in try part.player.passages(part.notes, seconds: seconds, on: lute) {
-                        let name = Self.name(passage, played: part.player, interval: interval)
-                        if let job = alike[name] {
-                            laid.append((place, passage, job))
-                        } else {
-                            alike[name] = jobs.count
-                            laid.append((place, passage, jobs.count))
-                            jobs.append((.passage(part.player, passage), passage.length * part.player.cost))
-                        }
+            for (place, part) in parts.enumerated() {
+                for passage in try part.player.passages(part.notes, seconds: seconds, on: lute) {
+                    let name = Self.name(passage, played: part.player, interval: interval)
+                    if let job = alike[name] {
+                        laid.append((place, passage, job))
+                    } else {
+                        alike[name] = jobs.count
+                        laid.append((place, passage, jobs.count))
+                        jobs.append((.passage(part.player, passage), passage.length * part.player.cost))
                     }
                 }
-            } catch {
-                throw .performer(error)
             }
             return (jobs + cues.enumerated().map { (Job.effect($1.effect, UInt64(truncatingIfNeeded: $0)), 0) }, laid)
-        }
-
-        private static func failed(_ failure: Performer.Player.Failure) -> Error {
-            switch failure {
-            case .instrument(let error): .instrument(error)
-            case .performer(let error): .performer(error)
-            }
         }
 
         private func trials(
             on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?,
             interval: Double
-        ) throws(Error) -> [Performer.Player: [Byte]] {
+        ) throws(Performer.Error) -> [Performer.Player: [Byte]] {
             var trials: [Performer.Player: [Byte]] = [:]
             for part in parts where trials[part.player] == nil {
                 guard let first = part.notes.first(where: { $0.pitch != nil }) else { continue }
                 var note = first
                 note.start = Time.Duration.seconds(0.005)
                 note.held = Time.Duration.seconds(0.02)
-                do throws(Performer.Player.Failure) {
-                    trials[part.player] = Self.bytes(try part.player.tried(note, on: lute, interval: interval))
-                } catch {
-                    throw Self.failed(error)
-                }
+                trials[part.player] = Self.bytes(try part.player.tried(note, on: lute, interval: interval))
             }
             return trials
         }
@@ -194,12 +180,12 @@
             store: File.Cache?,
             trials: [Performer.Player: [Byte]],
             sound: @escaping @Sendable (Effect, UInt64) -> [Double]
-        ) throws(Error) -> [[[Double]]] {
+        ) throws(Performer.Error) -> [[[Double]]] {
             let queue = jobs.enumerated().sorted { $0.element.cost > $1.element.cost }
             // SAFETY: DispatchQueue.concurrentPerform workers each write one job's sound or failure from their own thread; no await inside.
-            let done = Mutex([Result<[[Double]], Performer.Player.Failure>](repeating: .success([]), count: queue.count))
+            let done = Mutex([Result<[[Double]], Performer.Error>](repeating: .success([]), count: queue.count))
             DispatchQueue.concurrentPerform(iterations: queue.count) { index in
-                let heard: Result<[[Double]], Performer.Player.Failure>
+                let heard: Result<[[Double]], Performer.Error>
                 switch queue[index].element.job {
                 case .passage(let player, let passage):
                     var key: File.Cache.Key?
@@ -212,7 +198,7 @@
                     if let store, let key, let kept = store.bytes(for: key).flatMap(Self.ears) {
                         heard = .success(kept)
                     } else {
-                        do throws(Performer.Player.Failure) {
+                        do throws(Performer.Error) {
                             let ears = try player.heard(passage, on: lute, interval: interval)
                             if let store, let key {
                                 do throws(File.Cache.Error) {
@@ -230,26 +216,18 @@
                 done.withLock { $0[index] = heard }
             }
 
-            do throws(Performer.Player.Failure) {
-                return try zip(queue, done.withLock { $0 }).sorted { $0.0.offset < $1.0.offset }.map { one throws(Performer.Player.Failure) in try one.1.get() }
-            } catch {
-                throw Self.failed(error)
-            }
+            return try zip(queue, done.withLock { $0 }).sorted { $0.0.offset < $1.0.offset }.map { one throws(Performer.Error) in try one.1.get() }
         }
 
         private func mixed(
             _ laid: [(place: Int, passage: Performer.Passage, job: Int)],
             sounds: [[[Double]]],
             count: Int
-        ) throws(Error) -> (parts: [[[Double]]], effects: [[Double]]) {
+        ) throws(Performer.Error) -> (parts: [[[Double]]], effects: [[Double]]) {
             let silence = [Double](repeating: 0, count: count)
             var heard = parts.map { _ in [silence, silence] }
             for (place, passage, job) in laid where 0 <= job && job < sounds.count && 0 <= place && place < heard.count {
-                do throws(Performer.Error) {
-                    try passage.lay(sounds[job], on: &heard[place], hertz: 48_000)
-                } catch {
-                    throw .performer(error)
-                }
+                try passage.lay(sounds[job], on: &heard[place], hertz: 48_000)
             }
             return (
                 zip(parts, heard).map { part, ears in

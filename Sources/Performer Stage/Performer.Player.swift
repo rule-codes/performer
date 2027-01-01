@@ -114,7 +114,7 @@
             }
         }
 
-        func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Failure) -> [[Double]] {
+        func heard(_ passage: Performer.Passage, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Performer.Error) -> [[Double]] {
             var seed = Threefry.Generator(key: Threefry.Key(seed: 7))
             let step = Time.Duration.seconds(interval / 2)
             switch self {
@@ -122,55 +122,44 @@
                 guard let lute else { return [] }
                 var sounding = try Self.made { () throws(Instrument.Error) in try lute.lute.sounding(on: lute.body, every: step) }
                 if let course = passage.course { sounding.still = lute.lute.strung.map { $0.course != course } }
-                return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Lutenist(passage.notes, on: lute.lute), on: sounding) }
+                return try passage.heard(by: Performer.Lutenist(passage.notes, on: lute.lute), on: sounding)
 
             case .bassist:
                 let sounding = try Self.made { () throws(Instrument.Error) in try Instrument.Contrabass().sounding(heard: 2, every: step, using: &seed) }
-                return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Bassist(passage.notes), on: passage.alone(sounding)) }
+                return try passage.heard(by: Performer.Bassist(passage.notes), on: passage.alone(sounding))
 
             case .cellist:
                 let sounding = Instrument.Cello().sounding(heard: 2, every: step, using: &seed)
-                return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Cellist(passage.notes, on: .init()), on: passage.alone(sounding)) }
+                return try passage.heard(by: Performer.Cellist(passage.notes, on: .init()), on: passage.alone(sounding))
 
             case .violinist:
                 let sounding = Instrument.Violin().sounding(heard: 2, every: step, using: &seed)
-                return try Self.played { () throws(Performer.Error) in try passage.heard(by: Performer.Violinist(passage.notes, on: .init()), on: passage.alone(sounding)) }
+                return try passage.heard(by: Performer.Violinist(passage.notes, on: .init()), on: passage.alone(sounding))
 
             case .timpanist:
-                return try Self.played { () throws(Performer.Error) in
-                    try Performer.Timpanist(passage.notes).heard(lasting: Time.Duration.seconds(passage.length), every: Time.Duration.seconds(interval), using: &seed)
-                }
+                return try Performer.Timpanist(passage.notes)
+                    .heard(lasting: Time.Duration.seconds(passage.length), every: Time.Duration.seconds(interval), using: &seed)
 
             case .trumpeter:
-                return try Self.played { () throws(Performer.Error) in
-                    try [
-                        Performer.Trumpeter(passage.notes, on: Instrument.Trumpet())
-                            .heard(lasting: Time.Duration.seconds(passage.settle + 1), every: step, keeping: 2, using: &seed)
-                    ]
-                }
+                return try [
+                    Performer.Trumpeter(passage.notes, on: Instrument.Trumpet())
+                        .heard(lasting: Time.Duration.seconds(passage.settle + 1), every: step, keeping: 2, using: &seed)
+                ]
             }
         }
 
-        func tried(_ note: Performer.Note, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Failure) -> [[Double]] {
-            let passages = try Self.played { () throws(Performer.Error) in try passages([note], seconds: 0.03, on: lute?.lute) }
+        func tried(_ note: Performer.Note, on lute: (lute: Instrument.Lute, body: Instrument.Resonance)?, interval: Double) throws(Performer.Error) -> [[Double]] {
+            let passages = try passages([note], seconds: 0.03, on: lute?.lute)
             var ears: [[Double]] = []
             for passage in passages { ears += try heard(passage, on: lute, interval: interval) }
             return ears
         }
 
-        private static func made<Value>(_ body: () throws(Instrument.Error) -> Value) throws(Failure) -> Value {
+        static func made<Value>(_ body: () throws(Instrument.Error) -> Value) throws(Performer.Error) -> Value {
             do throws(Instrument.Error) {
                 return try body()
             } catch {
                 throw .instrument(error)
-            }
-        }
-
-        private static func played<Value>(_ body: () throws(Performer.Error) -> Value) throws(Failure) -> Value {
-            do throws(Performer.Error) {
-                return try body()
-            } catch {
-                throw .performer(error)
             }
         }
     }

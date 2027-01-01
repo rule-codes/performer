@@ -112,20 +112,6 @@
     "writer": 9772
   },
   {
-    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.strung unrun",
-    "digest": "d231584ab952b3cd",
-    "claim": "unreachable",
-    "reason": "The lute is always `Instrument.Lute(ringing: .physical)`, which no input changes, and its body can be made. The compiler asks for the catch.",
-    "writer": 9772
-  },
-  {
-    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.failed unrun",
-    "digest": "e66347e3172259ce",
-    "claim": "unreachable",
-    "reason": "`Performer.Player.heard` meets an instrument's refusal only where it makes a `.lutenist` or `.bassist` sound: from the lute that `strung` makes, a plain `Instrument.Contrabass()` and the interval 1/48000 that `Performer.Program.heard` sets, none of them an input. The tests hold the refusal itself with another lute.",
-    "writer": 9772
-  },
-  {
     "place": "Sources/Performer Stage/Performer.Player.swift Performer.Player.cost result",
     "digest": "7ab59eca7d45ce22",
     "claim": "unnoticeable",

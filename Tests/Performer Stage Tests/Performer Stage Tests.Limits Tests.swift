@@ -118,7 +118,7 @@
             let small = Instrument.Lute(cells: 4, count: 8)
             let ring = Instrument.Ring(low: Time.Duration.seconds(5), high: Time.Duration.seconds(50), top: Frequency.hertz(2_500))
             let passage = Performer.Passage(start: 0, length: 0.001, settle: 0.001, notes: [Self.note(0)])
-            #expect(throws: Performer.Player.Failure.self) {
+            #expect(throws: Performer.Error.self) {
                 try Performer.Player.lutenist.heard(passage, on: (Instrument.Lute(ringing: .fitted(ring)), small.resonance()), interval: 1.0 / 48_000)
             }
         }
