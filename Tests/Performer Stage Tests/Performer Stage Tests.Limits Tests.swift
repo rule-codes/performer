@@ -117,7 +117,7 @@
         @Test func `a lute whose strings cannot ring as asked is refused`() throws {
             let small = Instrument.Lute(cells: 4, count: 8)
             let ring = Instrument.Ring(low: Time.Duration.seconds(5), high: Time.Duration.seconds(50), top: Frequency.hertz(2_500))
-            #expect(throws: Performer.Player.Failure.self) {
+            #expect(throws: Performer.Error.self) {
                 try Performer.Player.strung(Instrument.Lute(ringing: .fitted(ring)), on: small.resonance(), interval: 1.0 / 48_000)
             }
         }

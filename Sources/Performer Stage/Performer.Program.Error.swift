@@ -5,7 +5,6 @@
     extension Performer.Program {
         public enum Error: Swift.Error {
             case rate
-            case instrument(Instrument.Error)
             case performer(Performer.Error)
             case room(Acoustics.Room.Error)
             case signal(Signal<Float>.Error)

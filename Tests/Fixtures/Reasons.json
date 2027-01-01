@@ -119,27 +119,6 @@
     "writer": 9772
   },
   {
-    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.strung unrun",
-    "digest": "66419c4d35e999fe",
-    "claim": "unreachable",
-    "reason": "The lute is always `Instrument.Lute(ringing: .physical)`, which no input changes, and its body can be made. The compiler asks for the catch.",
-    "writer": 12815
-  },
-  {
-    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.strung unrun",
-    "digest": "6ba4bca48b7c3795",
-    "claim": "unreachable",
-    "reason": "The lute is always `Instrument.Lute(ringing: .physical)` on its own body at the interval 1/48000, none of them an input, and its strings can ring so. The tests hold the refusal itself with another lute.",
-    "writer": 12815
-  },
-  {
-    "place": "Sources/Performer Stage/Performer.Program.Job.swift Performer.Program.failed unrun",
-    "digest": "e66347e3172259ce",
-    "claim": "unreachable",
-    "reason": "An instrument's refusal comes only from `Performer.Player.strung` for the lute and from `Performer.Player.heard` for the bass: from the lute that `Performer.Program.strung` makes, a plain `Instrument.Contrabass()` and the interval 1/48000 that `Performer.Program.heard` sets, none of them an input. The tests hold the refusal itself with another lute.",
-    "writer": 12815
-  },
-  {
     "place": "Sources/Performer Stage/Performer.Player.swift Performer.Player.cost result",
     "digest": "7ab59eca7d45ce22",
     "claim": "unnoticeable",
