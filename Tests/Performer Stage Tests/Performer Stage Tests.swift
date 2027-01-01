@@ -1,6 +1,7 @@
 #if Stage
     import Rate
     import Signal
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Performer_Stage
@@ -107,7 +108,7 @@
             #expect(try player.heard(passage, on: on, interval: 1.0 / 48_000).allSatisfy { $0.allSatisfy { $0 == 0 } })
         }
 
-        @Test(.timeLimit(.minutes(30))) func `effects are heard where they stand, and the program is as long as asked`() async throws {
+        @Test(.hang) func `effects are heard where they stand, and the program is as long as asked`() async throws {
             let program = Performer.Program(
                 parts: [],
                 cues: [
@@ -139,7 +140,7 @@
     import NIST_FIPS_180
 
     extension `Performer Stage Tests` {
-        @Suite(.timeLimit(.minutes(30))) struct Program {}
+        @Suite(.hang) struct Program {}
     }
 
     extension `Performer Stage Tests`.Program {
@@ -191,12 +192,16 @@
             return note
         }
 
-        @Test func `every player is heard, and a second hearing reads the kept sound back as it was`() async throws {
+        @Test(arguments: [Performer.Player.lutenist, .bassist, .cellist, .violinist, .trumpeter, .timpanist])
+        func `every player is heard, and a second hearing reads the kept sound back as it was`(player: Performer.Player) async throws {
+            let parts = Self.band.parts.filter { $0.player == player }
+            #expect(parts.count == 1)
+            let program = Performer.Program(parts: parts, cues: Self.band.cues)
             let directory = try #require(File.Cache.directory("performer-tests-\(UInt64.random(in: 0...UInt64.max))"))
             defer { try? FileManager.default.removeItem(atPath: "\(directory)") }
             let store = File.Cache(directory, limit: .bytes(200_000_000))
-            let first = try await Self.heard(Self.band, keeping: store)
-            let again = try await Self.heard(Self.band, keeping: store)
+            let first = try await Self.heard(program, keeping: store)
+            let again = try await Self.heard(program, keeping: store)
             #expect(first.music.count == 1_440)
             #expect(try first.music.channel(0).contains { $0 != 0 })
             #expect(try again.music.channel(0) == first.music.channel(0))

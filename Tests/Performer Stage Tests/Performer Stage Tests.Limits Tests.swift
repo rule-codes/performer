@@ -1,12 +1,13 @@
 #if Stage
     import Rate
     import Signal
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Performer_Stage
 
     extension `Performer Stage Tests` {
-        @Suite(.timeLimit(.minutes(30))) struct Limits {}
+        @Suite(.hang) struct Limits {}
     }
 
     extension `Performer Stage Tests`.Limits {

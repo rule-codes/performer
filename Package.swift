@@ -64,6 +64,7 @@ let package = Package(
                 .target(name: "Performer Stage"),
                 .product(name: "Rate", package: "rate", condition: .when(traits: ["Stage"])),
                 .product(name: "Signal", package: "signal"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
             ]
         ),
         .testTarget(

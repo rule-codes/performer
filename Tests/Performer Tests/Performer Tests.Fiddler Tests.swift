@@ -245,21 +245,17 @@ extension `Performer Tests`.Fiddler {
     static func render<Fiddle: Instrument.Bowed>(
         _ player: Performer.Fiddler<Fiddle>,
         seconds: Double
-    ) -> (samples: [Double], cost: Double) {
+    ) -> [Double] {
         var generator = Random.Splitmix64(seed: 7)
         var sounding = player.instrument.sounding(heard: 1, every: Time.Duration.seconds(interval), tuned: .standard, in: .room, using: &generator)
         let total = Int(seconds / interval)
         var samples = [Double](repeating: 0, count: total)
-        let clock = ContinuousClock()
-        let began = clock.now
         for step in samples.indices {
             player.play(&sounding, at: Time.Duration.seconds(Double(step) * interval))
             sounding.advance()
             samples[step] = sounding.heard[0]
         }
-        let took = clock.now - began
-        let spent = Double(took.components.seconds) + Double(took.components.attoseconds) * 1e-18
-        return (samples, spent / seconds)
+        return samples
     }
 
     static func cents(_ samples: [Double], from: Double, to: Double, near expected: Double) -> Double? {
@@ -281,10 +277,9 @@ extension `Performer Tests`.Fiddler {
             Self.note(0.85, 60, held: 0.8, strength: 0.8),
         ]
         let played = try Self.render(Performer.Violinist(notes, on: .init()), seconds: 2)
-        print("violin cost \(played.cost) s per s; peak \(played.samples.map(\.magnitude).max() ?? 0)")
-        #expect(played.samples.allSatisfy { $0.isFinite })
+        #expect(played.allSatisfy { $0.isFinite })
         let c5 = Pitch(semitones: 60).frequency(in: .standard).underlying
-        let cents = Self.cents(played.samples, from: 1.1, to: 1.6, near: c5)
+        let cents = Self.cents(played, from: 1.1, to: 1.6, near: c5)
         #expect(cents.map { abs($0) < 25 } == true, "C5 heard \(cents.map { "\($0)" } ?? "nowhere") cents off")
     }
 
@@ -292,9 +287,8 @@ extension `Performer Tests`.Fiddler {
     func `A cellist holds a chord on three strings`() throws {
         let notes = [Self.note(0.05, 36, held: 1.5), Self.note(0.05, 43, held: 1.5), Self.note(0.05, 52, held: 1.5)]
         let played = try Self.render(Performer.Cellist(notes, on: .init()), seconds: 2)
-        print("cello cost \(played.cost) s per s; peak \(played.samples.map(\.magnitude).max() ?? 0)")
-        #expect(played.samples.allSatisfy { $0.isFinite })
-        #expect(played.samples.suffix(48_000).contains { $0 != 0 })
+        #expect(played.allSatisfy { $0.isFinite })
+        #expect(played.suffix(48_000).contains { $0 != 0 })
     }
 }
 
@@ -413,9 +407,9 @@ extension `Performer Tests`.Fiddler {
             return index == 0 ? plain : index == 2 ? plain.slurred().held(0.9).swell(0.4) : plain.slurred()
         }
         let played = try Self.render(Performer.Violinist(notes, on: .init()), seconds: 2)
-        #expect(played.samples.allSatisfy { $0.isFinite })
+        #expect(played.allSatisfy { $0.isFinite })
         let c5 = Pitch(semitones: 60).frequency(in: .standard).underlying
-        let cents = Self.cents(played.samples, from: 1.25, to: 1.85, near: c5)
+        let cents = Self.cents(played, from: 1.25, to: 1.85, near: c5)
         #expect(cents.map { abs($0) < 25 } == true, "C5 heard \(cents.map { "\($0)" } ?? "nowhere") cents off")
     }
 }
