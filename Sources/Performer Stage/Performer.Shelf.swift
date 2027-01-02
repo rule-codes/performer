@@ -16,7 +16,7 @@
 
     extension Performer.Shelf {
         static func described(_ subject: some Any) -> [Byte]? {
-            Fingerprint.bytes(of: subject).map { $0.map(Byte.init(bitPattern:)) }
+            Fingerprint.bytes(of: subject)
         }
 
         func key(_ kind: Swift.String, _ bytes: [Byte]) -> File.Cache.Key? {
