@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "Performer", targets: ["Performer"]),
         .library(name: "Performer Stage", targets: ["Performer Stage"]),
+        .library(name: "Performer Test Support", targets: ["Performer Test Support"]),
     ],
     traits: [
         .trait(name: "Stage", description: "Performer Stage: a whole program of parts and effects heard on a Signal bus")
@@ -63,6 +64,13 @@ let package = Package(
             ],
             plugins: [.plugin(name: "File Cache Edition", package: "file-cache")]
         ),
+        .target(
+            name: "Performer Test Support",
+            dependencies: [
+                .target(name: "Performer"),
+                .product(name: "Acoustics String", package: "acoustics"),
+            ]
+        ),
         .testTarget(
             name: "Performer Stage Tests",
             dependencies: [
@@ -78,6 +86,7 @@ let package = Package(
             name: "Performer Tests",
             dependencies: [
                 .target(name: "Performer"),
+                .target(name: "Performer Test Support"),
                 .product(name: "Pair", package: "pair"),
                 .product(name: "Rational", package: "rational"),
                 .product(name: "Signal", package: "signal"),
