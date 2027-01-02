@@ -2,6 +2,7 @@
     internal import Byte
     internal import File_Cache
     internal import Fingerprint
+    internal import IEEE_754
 
     extension Performer {
         struct Shelf: Sendable {
@@ -49,23 +50,10 @@
             return bytes
         }
 
-        static func floats(_ bytes: [Byte]) -> [Float] {
-            var floats: [Float] = []
-            floats.reserveCapacity(bytes.count / 4)
-            var (word, shift): (UInt32, UInt32) = (0, 0)
-            for byte in bytes {
-                word |= UInt32(byte.bitPattern) << shift
-                shift = (shift &+ 8) & 31
-                guard shift == 0 else { continue }
-                floats.append(Float(bitPattern: word))
-                word = 0
-            }
-            return floats
-        }
-
         static func channels(_ bytes: [Byte], count: Int) -> [[Float]]? {
-            guard count >= 0, bytes.count / 8 == count, bytes.count.isMultiple(of: 8) else { return nil }
-            let values = floats(bytes)
+            guard count >= 0, bytes.count / 8 == count, bytes.count.isMultiple(of: 8),
+                let values = [Float](bytes: bytes.map(\.bitPattern))
+            else { return nil }
             return [Array(values.prefix(count)), Array(values.suffix(count))]
         }
     }
